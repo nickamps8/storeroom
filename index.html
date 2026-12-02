@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#121212">
+<title>Store Room Locator</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* VOICE: a tool you use with one thumb in a dim store room — calm, dark, legible.
+   IDEA: a seat-booking chart for cartons: every stack and rack is a grid of cells.
+   PICTURE: the live floor map and box grids are the picture.
+   COLOUR and TYPE: near-black ground, amber/blue/green per group type, one red accent; system sans with CJK.
+   LAYOUT: single column, max 560px, bottom nav, bottom sheets for details. */
+:root{color-scheme:dark;--bg:#121212;--card:#1E1E20;--line:#3A3936;--soft:#33322F;--ink:#EDEBE6;--mute:#A8A49B;--red:#F0525A}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Noto Sans SC","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #8FB4EA;outline-offset:2px}
+#root{height:100%}
+.app{height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.main{flex:1;min-height:0;overflow-y:auto;padding:16px 16px 20px;display:flex;flex-direction:column;gap:12px}
+.col{display:flex;flex-direction:column;gap:12px}.col.tight{gap:6px}.g3{gap:3px}
+.row{display:flex;align-items:center}.between{justify-content:space-between}.gap{gap:8px}.gap6{gap:6px}.wrap{flex-wrap:wrap}.grow{flex:1}.grow2{flex:2}.nowrap{white-space:nowrap}
+h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.02em}
+.title{font-size:19px;font-weight:700}
+.sub{font-size:12.5px;color:var(--mute)}.sub.b{font-weight:600;color:#D9D6CF}
+.mono{font-family:ui-monospace,"Roboto Mono",Menlo,monospace;font-weight:700;letter-spacing:-.02em}
+.seg{display:flex;background:#2A2927;border-radius:12px;padding:3px}.seg button{height:38px;min-width:52px;border:0;border-radius:9px;background:transparent;color:var(--mute);font-weight:600;padding:0 12px}
+.seg button.on{background:#3F3E3A;color:#F2F0EB}.seg.wide button{flex:1}
+.btn{height:46px;border-radius:12px;border:1px solid transparent;font-weight:600;font-size:14px;padding:0 14px}
+.btn.sm{height:40px}.btn.red{background:var(--red);color:#121212}.btn.light{background:var(--ink);color:#121212}
+.btn.ghost{background:var(--card);border-color:var(--line)}.btn.danger{background:#2A1A1C;border-color:#5A2A2E;color:var(--red)}
+.btn:disabled{background:var(--line);color:#8A867D;border-color:transparent}
+.btn.dashedbtn{background:transparent;border:1px dashed #8A867D}
+.filebtn{display:flex;align-items:center;justify-content:center;position:relative}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.chip{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-size:12px;color:#D6D2C8}.chip i{width:8px;height:8px;border-radius:50%}
+.searchbar{height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--mute);text-align:left}
+.map{position:relative;aspect-ratio:4/5;max-height:62vh;background-color:#18181A;background-image:linear-gradient(#252523 1px,transparent 1px),linear-gradient(90deg,#252523 1px,transparent 1px);background-size:22px 22px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.map.editing{border-color:var(--red)}
+.north{position:absolute;right:10px;top:8px;font-size:11px;font-weight:700;color:var(--mute)}
+.maphint{position:absolute;left:10px;bottom:8px;font-size:11px;color:var(--mute);pointer-events:none}
+.grp{position:absolute;padding:0;display:flex;border:2px solid;border-radius:6px;overflow:hidden}
+.grp>span:not(.tag):not(.handle){flex:1}
+.tag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#121212;border-radius:8px;padding:3px 7px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.4);pointer-events:none}
+.tag b{display:block;font-size:16px}.tag small{display:block;font-size:10px;color:#C9C5BC;white-space:nowrap}
+.handle{position:absolute;right:0;bottom:0;width:22px;height:22px;background:linear-gradient(135deg,transparent 50%,#fff 50%);border-radius:0 0 4px 0}
+.empty-map{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--mute);text-align:center;padding:24px}.empty-map b{color:var(--ink);font-size:16px}
+.panel{background:#242423;border:1px solid var(--line);border-radius:14px;padding:12px}
+.listrow{height:48px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--card);border:1px solid var(--soft);border-radius:10px;text-align:left}
+.sq{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.iconbtn{width:44px;height:44px;flex:none;border:1px solid var(--line);background:var(--card);border-radius:12px;display:flex;align-items:center;justify-content:center}
+.pill{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:600;background:var(--card);border:1px solid var(--line)}.pill.on{background:var(--ink);color:#121212;border-color:var(--ink)}
+.gridcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;gap:6px}
+.gutter{width:38px;flex:none;display:grid;row-gap:3px}
+.lab{font-size:10px;font-weight:500;color:var(--mute);text-align:center;white-space:nowrap;overflow:hidden}.rl{display:flex;align-items:center;justify-content:flex-end;text-align:right}
+.colheads{height:20px;display:grid;column-gap:3px;align-items:center}
+.grid{display:grid;gap:3px;position:relative}
+.cell{border-radius:5px;padding:0}
+.box{border-radius:6px;padding:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden;position:relative;z-index:1;user-select:none;-webkit-user-select:none}
+.bsub{font-size:10px;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tier{grid-column:1/-1;border-bottom:5px solid #6F86A6;border-radius:4px 4px 0 0;margin:-2px -2px -5px}
+.dropghost{border:2px dashed;border-radius:6px;z-index:2;pointer-events:none}
+.sum{font-size:13px;color:#D6D2C8;font-weight:500}
+.legend{font-size:11px;color:var(--mute)}.legend i{width:12px;height:12px;border-radius:3px;display:inline-block;margin-left:6px}.legend i.e{background:#1A1A19;border:1px dashed #6B675F}.legend i.p{border:2px solid var(--red)}
+.dims{display:grid;gap:6px}
+.step{background:#2E2D2A;border-radius:10px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:#D9D6CF}
+.step button{width:36px;height:36px;border:0;border-radius:8px;background:var(--line);font-size:18px}.step b{width:28px;text-align:center;font-size:15px}
+.hint{font-size:12.5px;color:#D9D6CF;line-height:1.4}.hint.warn{color:#F7D9DB;background:#3A1A1E;border-radius:10px;padding:8px 10px}
+.note{font-size:13px;color:#D9D6CF;background:var(--card);border:1px dashed #4A4844;border-radius:12px;padding:12px;line-height:1.45}
+.banner{background:#3A1A1E;border:1px solid var(--red);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:13px;color:#F7D9DB}
+.f{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--mute)}
+.f input,input.nm{height:44px;padding:0 10px;border:1px solid #4A4844;border-radius:9px;background:var(--bg);font-size:16px;width:100%}
+input.big{height:56px;font-size:22px;font-weight:600;border:2px solid #8A867D;border-radius:12px;padding:0 16px;background:var(--card)}
+.card{background:var(--card);border:1px solid var(--soft);border-radius:14px;padding:12px}
+.code{font-family:ui-monospace,"Roboto Mono",monospace;font-weight:700;font-size:13px;padding:4px 7px;border-radius:7px;white-space:nowrap}.code.light{background:var(--ink);color:#121212}
+.line{border-top:1px solid #2E2D2A;padding-top:8px}
+.linkbtn{background:transparent;border:0;padding:0;text-align:left}
+.qb{width:38px;height:38px;flex:none;border:1px solid var(--line);border-radius:9px;background:#2A2927;font-size:18px;display:flex;align-items:center;justify-content:center}.qb.lg{width:44px;height:44px;font-size:20px}
+.qb.del{border-color:#5A2A2E;background:#2A1A1C;color:var(--red)}
+.qn{min-width:32px;text-align:center;font-size:15px}.qn.lg{min-width:72px;font-size:17px}
+.nav{height:64px;flex:none;display:flex;background:#18181A;border-top:1px solid var(--soft);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;border:0;background:transparent;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mute)}.nav button.on{color:var(--red)}
+.sheetwrap{position:absolute;inset:0;z-index:5}
+.scrim{position:absolute;inset:0;border:0;background:rgba(0,0,0,.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow-y:auto;background:var(--card);border-radius:20px 20px 0 0;padding:10px 16px 20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 -6px 24px rgba(0,0,0,.5);animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:.6}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);align-self:center}
+.boxname{width:84px;height:40px;border:0;border-radius:10px;font-size:18px;text-align:center}
+.steprow{display:flex;align-items:center;justify-content:space-between;background:var(--bg);border-radius:12px;padding:6px 6px 6px 12px}
+.item{background:var(--bg);border:1px solid var(--soft);border-radius:12px;padding:10px}
+.nmb{display:flex;align-items:center;gap:6px;font-weight:600;font-size:15px;overflow:hidden}.nmb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dashed{font-size:13px;color:var(--mute);padding:12px;border:1px dashed #4A4844;border-radius:12px;text-align:center}
+.warnbox{background:#3A1A1E;border:1px solid var(--red);border-radius:12px;padding:12px;font-size:13px;color:#F7D9DB}
+.toast{position:absolute;left:16px;right:16px;bottom:76px;z-index:9;background:var(--ink);color:#121212;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.toast span{flex:1}.toast button{border:0;background:#121212;color:var(--ink);border-radius:8px;height:36px;padding:0 14px;font-weight:700}
+.found{display:flex;align-items:baseline;justify-content:space-between;gap:8px;background:#16281A;border:1px solid #4E9A57;border-radius:10px;padding:10px 12px;font-size:16px}
+input.big2{height:52px;font-size:22px}
+.boot{padding:40px 20px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div id="root"><div class="boot">Loading store room…</div></div>
+<script>!function(e,n){"object"==typeof exports&&"undefined"!=typeof module?n(exports):"function"==typeof define&&define.amd?define(["exports"],n):n(e.htmPreact={})}(this,function(e){var n,_,t,o,r,u,l,i={},c=[],f=/acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]|zoo|^ord|itera/i;function s(e,n){for(var _ in n)e[_]=n[_];return e}function a(e){var n=e.parentNode;n&&n.removeChild(e)}function p(e,_,t){var o,r,u,l={};for(u in _)"key"==u?o=_[u]:"ref"==u?r=_[u]:l[u]=_[u];if(arguments.length>2&&(l.children=arguments.length>3?n.call(arguments,2):t),"function"==typeof e&&null!=e.defaultProps)for(u in e.defaultProps)void 0===l[u]&&(l[u]=e.defaultProps[u]);return h(e,l,o,r,null)}function h(e,n,o,r,u){var l={type:e,props:n,key:o,ref:r,__k:null,__:null,__b:0,__e:null,__d:void 0,__c:null,__h:null,constructor:void 0,__v:null==u?++t:u};return null!=_.vnode&&_.vnode(l),l}function d(e){return e.children}function v(e,n){this.props=e,this.context=n}function y(e,n){if(null==n)return e.__?y(e.__,e.__.__k.indexOf(e)+1):null;for(var _;n<e.__k.length;n++)if(null!=(_=e.__k[n])&&null!=_.__e)return _.__e;return"function"==typeof e.type?y(e):null}function m(e){var n,_;if(null!=(e=e.__)&&null!=e.__c){for(e.__e=e.__c.base=null,n=0;n<e.__k.length;n++)if(null!=(_=e.__k[n])&&null!=_.__e){e.__e=e.__c.base=_.__e;break}return m(e)}}function g(e){(!e.__d&&(e.__d=!0)&&o.push(e)&&!k.__r++||u!==_.debounceRendering)&&((u=_.debounceRendering)||r)(k)}function k(){for(var e;k.__r=o.length;)e=o.sort(function(e,n){return e.__v.__b-n.__v.__b}),o=[],e.some(function(e){var n,_,t,o,r,u;e.__d&&(r=(o=(n=e).__v).__e,(u=n.__P)&&(_=[],(t=s({},o)).__v=o.__v+1,D(u,o,t,n.__n,void 0!==u.ownerSVGElement,null!=o.__h?[r]:null,_,null==r?y(o):r,o.__h),w(_,o),o.__e!=r&&m(o)))})}function b(e,n,_,t,o,r,u,l,f,s){var a,p,v,m,g,k,b,H=t&&t.__k||c,E=H.length;for(_.__k=[],a=0;a<n.length;a++)if(null!=(m=_.__k[a]=null==(m=n[a])||"boolean"==typeof m?null:"string"==typeof m||"number"==typeof m||"bigint"==typeof m?h(null,m,null,null,m):Array.isArray(m)?h(d,{children:m},null,null,null):m.__b>0?h(m.type,m.props,m.key,null,m.__v):m)){if(m.__=_,m.__b=_.__b+1,null===(v=H[a])||v&&m.key==v.key&&m.type===v.type)H[a]=void 0;else for(p=0;p<E;p++){if((v=H[p])&&m.key==v.key&&m.type===v.type){H[p]=void 0;break}v=null}D(e,m,v=v||i,o,r,u,l,f,s),g=m.__e,(p=m.ref)&&v.ref!=p&&(b||(b=[]),v.ref&&b.push(v.ref,null,m),b.push(p,m.__c||g,m)),null!=g?(null==k&&(k=g),"function"==typeof m.type&&null!=m.__k&&m.__k===v.__k?m.__d=f=C(m,f,e):f=x(e,m,v,H,g,f),s||"option"!==_.type?"function"==typeof _.type&&(_.__d=f):e.value=""):f&&v.__e==f&&f.parentNode!=e&&(f=y(v))}for(_.__e=k,a=E;a--;)null!=H[a]&&("function"==typeof _.type&&null!=H[a].__e&&H[a].__e==_.__d&&(_.__d=y(t,a+1)),A(H[a],H[a]));if(b)for(a=0;a<b.length;a++)U(b[a],b[++a],b[++a])}function C(e,n,_){var t,o;for(t=0;t<e.__k.length;t++)(o=e.__k[t])&&(o.__=e,n="function"==typeof o.type?C(o,n,_):x(_,o,o,e.__k,o.__e,n));return n}function x(e,n,_,t,o,r){var u,l,i;if(void 0!==n.__d)u=n.__d,n.__d=void 0;else if(null==_||o!=r||null==o.parentNode)e:if(null==r||r.parentNode!==e)e.appendChild(o),u=null;else{for(l=r,i=0;(l=l.nextSibling)&&i<t.length;i+=2)if(l==o)break e;e.insertBefore(o,r),u=r}return void 0!==u?u:o.nextSibling}function H(e,n,_){"-"===n[0]?e.setProperty(n,_):e[n]=null==_?"":"number"!=typeof _||f.test(n)?_:_+"px"}function E(e,n,_,t,o){var r;e:if("style"===n)if("string"==typeof _)e.style.cssText=_;else{if("string"==typeof t&&(e.style.cssText=t=""),t)for(n in t)_&&n in _||H(e.style,n,"");if(_)for(n in _)t&&_[n]===t[n]||H(e.style,n,_[n])}else if("o"===n[0]&&"n"===n[1])r=n!==(n=n.replace(/Capture$/,"")),n=n.toLowerCase()in e?n.toLowerCase().slice(2):n.slice(2),e.l||(e.l={}),e.l[n+r]=_,_?t||e.addEventListener(n,r?S:P,r):e.removeEventListener(n,r?S:P,r);else if("dangerouslySetInnerHTML"!==n){if(o)n=n.replace(/xlink[H:h]/,"h").replace(/sName$/,"s");else if("href"!==n&&"list"!==n&&"form"!==n&&"tabIndex"!==n&&"download"!==n&&n in e)try{e[n]=null==_?"":_;break e}catch(e){}"function"==typeof _||(null!=_&&(!1!==_||"a"===n[0]&&"r"===n[1])?e.setAttribute(n,_):e.removeAttribute(n))}}function P(e){this.l[e.type+!1](_.event?_.event(e):e)}function S(e){this.l[e.type+!0](_.event?_.event(e):e)}function D(e,n,t,o,r,u,l,i,c){var f,a,p,h,y,m,g,k,C,x,H,E=n.type;if(void 0!==n.constructor)return null;null!=t.__h&&(c=t.__h,i=n.__e=t.__e,n.__h=null,u=[i]),(f=_.__b)&&f(n);try{e:if("function"==typeof E){if(k=n.props,C=(f=E.contextType)&&o[f.__c],x=f?C?C.props.value:f.__:o,t.__c?g=(a=n.__c=t.__c).__=a.__E:("prototype"in E&&E.prototype.render?n.__c=a=new E(k,x):(n.__c=a=new v(k,x),a.constructor=E,a.render=M),C&&C.sub(a),a.props=k,a.state||(a.state={}),a.context=x,a.__n=o,p=a.__d=!0,a.__h=[]),null==a.__s&&(a.__s=a.state),null!=E.getDerivedStateFromProps&&(a.__s==a.state&&(a.__s=s({},a.__s)),s(a.__s,E.getDerivedStateFromProps(k,a.__s))),h=a.props,y=a.state,p)null==E.getDerivedStateFromProps&&null!=a.componentWillMount&&a.componentWillMount(),null!=a.componentDidMount&&a.__h.push(a.componentDidMount);else{if(null==E.getDerivedStateFromProps&&k!==h&&null!=a.componentWillReceiveProps&&a.componentWillReceiveProps(k,x),!a.__e&&null!=a.shouldComponentUpdate&&!1===a.shouldComponentUpdate(k,a.__s,x)||n.__v===t.__v){a.props=k,a.state=a.__s,n.__v!==t.__v&&(a.__d=!1),a.__v=n,n.__e=t.__e,n.__k=t.__k,n.__k.forEach(function(e){e&&(e.__=n)}),a.__h.length&&l.push(a);break e}null!=a.componentWillUpdate&&a.componentWillUpdate(k,a.__s,x),null!=a.componentDidUpdate&&a.__h.push(function(){a.componentDidUpdate(h,y,m)})}a.context=x,a.props=k,a.state=a.__s,(f=_.__r)&&f(n),a.__d=!1,a.__v=n,a.__P=e,f=a.render(a.props,a.state,a.context),a.state=a.__s,null!=a.getChildContext&&(o=s(s({},o),a.getChildContext())),p||null==a.getSnapshotBeforeUpdate||(m=a.getSnapshotBeforeUpdate(h,y)),H=null!=f&&f.type===d&&null==f.key?f.props.children:f,b(e,Array.isArray(H)?H:[H],n,t,o,r,u,l,i,c),a.base=n.__e,n.__h=null,a.__h.length&&l.push(a),g&&(a.__E=a.__=null),a.__e=!1}else null==u&&n.__v===t.__v?(n.__k=t.__k,n.__e=t.__e):n.__e=T(t.__e,n,t,o,r,u,l,c);(f=_.diffed)&&f(n)}catch(e){n.__v=null,(c||null!=u)&&(n.__e=i,n.__h=!!c,u[u.indexOf(i)]=null),_.__e(e,n,t)}}function w(e,n){_.__c&&_.__c(n,e),e.some(function(n){try{e=n.__h,n.__h=[],e.some(function(e){e.call(n)})}catch(e){_.__e(e,n.__v)}})}function T(e,_,t,o,r,u,l,c){var f,s,p,h=t.props,d=_.props,v=_.type,m=0;if("svg"===v&&(r=!0),null!=u)for(;m<u.length;m++)if((f=u[m])&&(f===e||(v?f.localName==v:3==f.nodeType))){e=f,u[m]=null;break}if(null==e){if(null===v)return document.createTextNode(d);e=r?document.createElementNS("http://www.w3.org/2000/svg",v):document.createElement(v,d.is&&d),u=null,c=!1}if(null===v)h===d||c&&e.data===d||(e.data=d);else{if(u=u&&n.call(e.childNodes),s=(h=t.props||i).dangerouslySetInnerHTML,p=d.dangerouslySetInnerHTML,!c){if(null!=u)for(h={},m=0;m<e.attributes.length;m++)h[e.attributes[m].name]=e.attributes[m].value;(p||s)&&(p&&(s&&p.__html==s.__html||p.__html===e.innerHTML)||(e.innerHTML=p&&p.__html||""))}if(function(e,n,_,t,o){var r;for(r in _)"children"===r||"key"===r||r in n||E(e,r,null,_[r],t);for(r in n)o&&"function"!=typeof n[r]||"children"===r||"key"===r||"value"===r||"checked"===r||_[r]===n[r]||E(e,r,n[r],_[r],t)}(e,d,h,r,c),p)_.__k=[];else if(m=_.props.children,b(e,Array.isArray(m)?m:[m],_,t,o,r&&"foreignObject"!==v,u,l,u?u[0]:t.__k&&y(t,0),c),null!=u)for(m=u.length;m--;)null!=u[m]&&a(u[m]);c||("value"in d&&void 0!==(m=d.value)&&(m!==e.value||"progress"===v&&!m)&&E(e,"value",m,h.value,!1),"checked"in d&&void 0!==(m=d.checked)&&m!==e.checked&&E(e,"checked",m,h.checked,!1))}return e}function U(e,n,t){try{"function"==typeof e?e(n):e.current=n}catch(e){_.__e(e,t)}}function A(e,n,t){var o,r;if(_.unmount&&_.unmount(e),(o=e.ref)&&(o.current&&o.current!==e.__e||U(o,null,n)),null!=(o=e.__c)){if(o.componentWillUnmount)try{o.componentWillUnmount()}catch(e){_.__e(e,n)}o.base=o.__P=null}if(o=e.__k)for(r=0;r<o.length;r++)o[r]&&A(o[r],n,"function"!=typeof e.type);t||null==e.__e||a(e.__e),e.__e=e.__d=void 0}function M(e,n,_){return this.constructor(e,_)}n=c.slice,_={__e:function(e,n){for(var _,t,o;n=n.__;)if((_=n.__c)&&!_.__)try{if((t=_.constructor)&&null!=t.getDerivedStateFromError&&(_.setState(t.getDerivedStateFromError(e)),o=_.__d),null!=_.componentDidCatch&&(_.componentDidCatch(e),o=_.__d),o)return _.__E=_}catch(n){e=n}throw e}},t=0,v.prototype.setState=function(e,n){var _;_=null!=this.__s&&this.__s!==this.state?this.__s:this.__s=s({},this.state),"function"==typeof e&&(e=e(s({},_),this.props)),e&&s(_,e),null!=e&&this.__v&&(n&&this.__h.push(n),g(this))},v.prototype.forceUpdate=function(e){this.__v&&(this.__e=!0,e&&this.__h.push(e),g(this))},v.prototype.render=d,o=[],r="function"==typeof Promise?Promise.prototype.then.bind(Promise.resolve()):setTimeout,k.__r=0,l=0;var F,L,N,W=0,R=[],I=_.__b,O=_.__r,V=_.diffed,q=_.__c,B=_.unmount;function $(e,n){_.__h&&_.__h(L,e,W||n),W=0;var t=L.__H||(L.__H={__:[],__h:[]});return e>=t.__.length&&t.__.push({}),t.__[e]}function j(e){return W=1,G(ee,e)}function G(e,n,_){var t=$(F++,2);return t.t=e,t.__c||(t.__=[_?_(n):ee(void 0,n),function(e){var n=t.t(t.__[0],e);t.__[0]!==n&&(t.__=[n,t.__[1]],t.__c.setState({}))}],t.__c=L),t.__}function z(e,n){var t=$(F++,4);!_.__s&&Z(t.__H,n)&&(t.__=e,t.__H=n,L.__h.push(t))}function J(e,n){var _=$(F++,7);return Z(_.__H,n)&&(_.__=e(),_.__H=n,_.__h=e),_.__}function K(){R.forEach(function(e){if(e.__P)try{e.__H.__h.forEach(X),e.__H.__h.forEach(Y),e.__H.__h=[]}catch(n){e.__H.__h=[],_.__e(n,e.__v)}}),R=[]}_.__b=function(e){L=null,I&&I(e)},_.__r=function(e){O&&O(e),F=0;var n=(L=e.__c).__H;n&&(n.__h.forEach(X),n.__h.forEach(Y),n.__h=[])},_.diffed=function(e){V&&V(e);var n=e.__c;n&&n.__H&&n.__H.__h.length&&(1!==R.push(n)&&N===_.requestAnimationFrame||((N=_.requestAnimationFrame)||function(e){var n,_=function(){clearTimeout(t),Q&&cancelAnimationFrame(n),setTimeout(e)},t=setTimeout(_,100);Q&&(n=requestAnimationFrame(_))})(K)),L=void 0},_.__c=function(e,n){n.some(function(e){try{e.__h.forEach(X),e.__h=e.__h.filter(function(e){return!e.__||Y(e)})}catch(t){n.some(function(e){e.__h&&(e.__h=[])}),n=[],_.__e(t,e.__v)}}),q&&q(e,n)},_.unmount=function(e){B&&B(e);var n=e.__c;if(n&&n.__H)try{n.__H.__.forEach(X)}catch(e){_.__e(e,n.__v)}};var Q="function"==typeof requestAnimationFrame;function X(e){var n=L;"function"==typeof e.__c&&e.__c(),L=n}function Y(e){var n=L;e.__c=e.__(),L=n}function Z(e,n){return!e||e.length!==n.length||n.some(function(n,_){return n!==e[_]})}function ee(e,n){return"function"==typeof n?n(e):n}var ne=function(e,n,_,t){var o;n[0]=0;for(var r=1;r<n.length;r++){var u=n[r++],l=n[r]?(n[0]|=u?1:2,_[n[r++]]):n[++r];3===u?t[0]=l:4===u?t[1]=Object.assign(t[1]||{},l):5===u?(t[1]=t[1]||{})[n[++r]]=l:6===u?t[1][n[++r]]+=l+"":u?(o=e.apply(l,ne(e,l,_,["",null])),t.push(o),l[0]?n[0]|=2:(n[r-2]=0,n[r]=o)):t.push(l)}return t},_e=new Map,te=function(e){var n=_e.get(this);return n||(n=new Map,_e.set(this,n)),(n=ne(this,n.get(e)||(n.set(e,n=function(e){for(var n,_,t=1,o="",r="",u=[0],l=function(e){1===t&&(e||(o=o.replace(/^\s*\n\s*|\s*\n\s*$/g,"")))?u.push(0,e,o):3===t&&(e||o)?(u.push(3,e,o),t=2):2===t&&"..."===o&&e?u.push(4,e,0):2===t&&o&&!e?u.push(5,0,!0,o):t>=5&&((o||!e&&5===t)&&(u.push(t,0,o,_),t=6),e&&(u.push(t,e,0,_),t=6)),o=""},i=0;i<e.length;i++){i&&(1===t&&l(),l(i));for(var c=0;c<e[i].length;c++)n=e[i][c],1===t?"<"===n?(l(),u=[u],t=3):o+=n:4===t?"--"===o&&">"===n?(t=1,o=""):o=n+o[0]:r?n===r?r="":o+=n:'"'===n||"'"===n?r=n:">"===n?(l(),t=1):t&&("="===n?(t=5,_=o,o=""):"/"===n&&(t<5||">"===e[i][c+1])?(l(),3===t&&(u=u[0]),t=u,(u=u[0]).push(2,0,t),t=0):" "===n||"\t"===n||"\n"===n||"\r"===n?(l(),t=2):o+=n),3===t&&"!--"===o&&(t=4,u=u[0])}return l(),u}(e)),n),arguments,[])).length>1?n:n[0]}.bind(p);e.h=p,e.html=te,e.render=function(e,t,o){var r,u,l;_.__&&_.__(e,t),u=(r="function"==typeof o)?null:o&&o.__k||t.__k,l=[],D(t,e=(!r&&o||t).__k=p(d,null,[e]),u||i,i,void 0!==t.ownerSVGElement,!r&&o?[o]:u?null:t.firstChild?n.call(t.childNodes):null,l,!r&&o?o:u?u.__e:t.firstChild,r),w(l,e)},e.Component=v,e.createContext=function(e,n){var _={__c:n="__cC"+l++,__:e,Consumer:function(e,n){return e.children(n)},Provider:function(e){var _,t;return this.getChildContext||(_=[],(t={})[n]=this,this.getChildContext=function(){return t},this.shouldComponentUpdate=function(e){this.props.value!==e.value&&_.some(g)},this.sub=function(e){_.push(e);var n=e.componentWillUnmount;e.componentWillUnmount=function(){_.splice(_.indexOf(e),1),n&&n.call(e)}}),e.children}};return _.Provider.__=_.Consumer.contextType=_},e.useState=j,e.useReducer=G,e.useEffect=function(e,n){var t=$(F++,3);!_.__s&&Z(t.__H,n)&&(t.__=e,t.__H=n,L.__H.__h.push(t))},e.useLayoutEffect=z,e.useRef=function(e){return W=5,J(function(){return{current:e}},[])},e.useImperativeHandle=function(e,n,_){W=6,z(function(){"function"==typeof e?e(n()):e&&(e.current=n())},null==_?_:_.concat(e))},e.useMemo=J,e.useCallback=function(e,n){return W=8,J(function(){return e},n)},e.useContext=function(e){var n=L.context[e.__c],_=$(F++,9);return _.c=e,n?(null==_.__&&(_.__=!0,n.sub(L)),n.props.value):e.__},e.useDebugValue=function(e,n){_.useDebugValue&&_.useDebugValue(n?n(e):e)},e.useErrorBoundary=function(e){var n=$(F++,10),_=j();return n.__=e,L.componentDidCatch||(L.componentDidCatch=function(e){n.__&&n.__(e),_[1](e)}),[_[0],function(){_[1](void 0)}]}});
+</script>
+<script>{
+const { html, render, Component } = window.htmPreact;
+
+// ---------------- data model ----------------
+// A group holds one list of real boxes. Each box is a 3-D block:
+// x/w along the length, z/d rows deep (z=0 nearest you), y/h rows from the top.
+// Top view and front view are both drawn from that one list.
+const TYPE = {
+  stack:  { name: 'Floor stack', short: 'Stack',  bg: '#E9BA5C', ink: '#2A1D00', stroke: '#B8892A', fill: '#2C2414' },
+  rack:   { name: 'Rack',        short: 'Rack',   bg: '#8FB4EA', ink: '#0A2348', stroke: '#5A86C4', fill: '#15213A' },
+  pallet: { name: 'Pallet',      short: 'Pallet', bg: '#94CF97', ink: '#0C3414', stroke: '#4E9A57', fill: '#16281A' }
+};
+const RED = '#F0525A';
+// Built-in material list (5-digit code -> [Chinese name, unit, English name]) from the FY2026/27 CNY hamper BOM.
+const CATALOG = {"10677":["余仁生補腰精 375ml","bottle","EYS Waist Tonic Essence 375ml"],"10666":["EYS 桂圆黑糖姜块 (6x ±35克)","box","EYS Brown Sugar Ginger Cube with Longan & Jujube (6x ±35g)"],"80774":["特选人参礼盒","box","Superior Selection Ginseng Gift Box"],"10867":["余仁生花旗参养生精 4*70ml (新年装)","box","EYS Essence of American Ginseng 4*70ml (CNY)"],"50413":["猴头菇礼盒 120克","box","Lion's Mane Mushroom 120gm"],"40046":["(新年装)余仁生养肝茶 4g*12袋","box","(CNY) EYS Yang Gan Tea 4g*12sachets"],"01084":["\"礼中有礼\" -(一份)","set","\"Open It\" - (1Book)"],"11637":["(EC27239)镂空扇形绒布纸篮","unit","(EC27239)Fan Shape Flannel Paper Basket"],"11314":["[红]云追月钻球流苏","unit","[Red] Cloud&Moon Knot"],"01643":["礼篮内托 (小)","unit","Hamper Inner Nesting (Small)"],"01636":["绵纸(红)","unit","Cotton Paper (Red)"],"01088":["托底纸 (小)","pc","Hamper Decoration Paper - Small (M)"],"11048":["胶纸 (小) 18mm x 50m x 65mic","unit","Opp Tape - Small (Rubber Based) 18mm x 50m x 65mic"],"50408":["鲟鱼鳔礼盒 50gm","box","Fish Maw Gift Box 50gm"],"70134":["(余仁生) 纯花旗参茶 4gm*6sachets (礼盒)","box","EYS American Ginseng Tea 4gm*6sachets (Gift Box)"],"70127":["余仁生虫草花药材汤 65克","pack","EYS Cordyceps Flower Herbal Soup Mix 65gm"],"10814":["EYS-银杏叶鸡精 4*70g (新年装)","box","EYS-Ginkgo Biloba Extract 4*70gm (CNY Version)"],"80793":["(余仁生)清汤极品鲍鱼 425gm","can","EYS Premium Abalone 425gm"],"10026":["余仁生天然板栗仁 2x80g","box","EYS Go Lucky Natural Chestnut 2x80g"],"00182":["Luciente 红酒 750ml","bottle","Luciente Red Wine 750ml"],"11638":["(EC27269)红边蓝色平纹藤篮","unit","(EC27269)HP26021AA Red Boarder Black Weaving Basket"],"11492":["哑金元宝-S","unit","Matte Gold Ingot-S"],"11488":["余仁生亚克力Logo吊结","unit","Eu Yan Sang Acrylic Logo Knot"],"01087":["托底纸 (大)","pc","Hamper Decoration Paper - Big (L)"],"00630":["Glenlivet 12YO 750ml","bottle","Glenlivet 12YO 750ml"],"02302":["(余仁生) 红烧贡品鲍鱼 425gm","can","EYS Braised Imperial Abalone 425gm"],"80790":["(礼盒) 冻干虫草皇10条装","box","Freeze-Dried Cordyceps 10pcs Gift Box"],"40079":["金玉满堂红烧鲍鱼花菇 360克","box","Golden Prosperity Braised Abalone & Mushroom 360gm"],"10751":["余仁生尼亚燕 6*70ml","box","EYS Niah Bird's Nest 6*70ml"],"50395":["黄金干贝礼盒18粒装","box","Golden Scallop Gift Box 18pc"],"10713":["(新年包装)余仁生清鸡精 4*60ml","box","(CNY) EYS Pure Chicken Essence 4*60ml"],"80003":["老山泡参粒 1两半装 (礼盒)","box","Matured A.Ginseng 1 1/2 tael (Gift Box)"],"50407":["顶级天白花菇礼盒 8粒装","box","Premium White Mushroom Gift Box 8pcs"],"11660":["(EC271699)金色磐石展示台","unit","(EC271699)Gold Display Board"],"11661":["(EC271699)[65cm]金色长托","unit","(EC271699)[65cm] Gold Wood Tray"],"11749":["圆形葫芦贴","unit","Round Gourd Patch"],"11748":["Premium-暗红&绿拼色羊树脂摆件","unit","Premium-Dark Red & Green Artistic Goat Ornament"],"50033":["珍品花胶礼盒 (5条)","box","Premium Fish Maw Gift Box 5pcs"],"00017":["Glenfiddich 12YO 700ml","bottle","Glenfiddich 12YO 700ml"],"30009":["冬虫夏草菌丝体胶囊 60Cap*500mg","box","Capsules of Cordyceps Sinensis Mycelia 60Cap*500mg"],"10752":["余仁生金丝雨燕 6*70ml","box","EYS Golden Silk Bird's Nest 6*70ml"],"50387":["黄金干贝礼盒9粒装","box","Golden Scallop Gift Box 9pcs"],"80543":["长白山人参 (小)","box","Changbai Mountain Ginseng (Small)"],"50424":["纽西兰野生一头鲍 (红烧) 250克","box","New Zealand Braised Wild Abalone 250gm"],"11662":["(EC271999)祥云纹木篮","unit","(EC271999)Cloud Deboss Wooden Basket"],"11751":["牡丹绣球尤加利组合花","unit","Peony Hydrangea Eucalyptus Combination"],"11750":["Premium-\"福\"到树脂摆件","unit","Premium-'FUK' Arriving Ornament"],"01642":["礼篮内托 (大)","unit","Hamper Inner Nesting (Big)"],"02670":["暗红色纱布","unit","Dark Red Organza"],"02861":["Inner Cube (Red)","unit","Inner Cube (Red)"],"00906":["EYS - Cordyceps Stand Board","pc","EYS - Cordyceps Stand Board"],"80749":["玉百合燕片 (3片装)","box","EYS Lily Bird's Nest 3Pcs"],"50390":["天白花菇礼盒 180gm","box","White Mushroom Gift Box 180gm"],"10750":["余仁生花粉燕窝 6*70ml","box","EYS Bird's Nest with Bee Pollen 6*70ml"],"02101":["Singleton 12YO 700ml","bottle","Singleton 12YO 700ml"],"11657":["(EC271399)花窗花框圆角木篮","unit","(EC271399)Flower Frame Rounded Edges Wooden Basket"],"11745":["Premium-财神爷指定发财摆件","unit","Premium-God Of Wealth Rotating Ornament"],"02827":["红色纱布","pc","(Red) Organza"],"10171":["余仁生補腰精 750ml","bottle","EYS Waist Tonic Essence 750ml"],"10035":["余仁生滴鸡精 8*60ml","box","EYS Pure Chicken Essence 8*60ml"],"80775":["精选人参礼盒","box","Premium Selection Ginseng Gift Box"],"50389":["EYS富贵鲍鱼 425gm","can","EYS Prosperity Abalone 425gm"],"11658":["(EC271599)暗红磐石展示台","unit","(EC271599)Dark Red Display Board"],"11659":["(EC271599)暗红色长托","unit","(EC271599)Dark Red Wood Tray"],"11746":["节节高升亚克力配饰","unit","Growth & Success Acrylic Decoration"],"11747":["Premium-红&蓝拼色羊树脂摆件","unit","Premium-Red & Blue Artistic Goat Ornament"],"50403":["黄金干贝(SA)12粒装","box","Golden (SA) Scallop Gift Box 12pcs"],"80791":["(礼盒) 冻干虫草皇6条装","box","Freeze-Dried Cordyceps 6pcs Gift Box"],"40078":["珍品海味佛跳墙汤 2*250克","box","Premium Seafood Supreme Soup 2*250gm"],"80437":["老山泡参片 20gm (H)","box","Matured A.Ginseng Slices 20gm (H)"],"10748":["余仁生胶原蛋白燕窝 6*70ml","box","EYS Bird's Nest with Collagen 6*70ml"],"40050":["余仁生延年益寿面 2x75g","unit","EYS Longevity Noodle 2x75g"],"40057":["余仁生虫草乌鸡养生精 6*70gm (新年装)","box","EYS Essence of Black Boned Chicken with Cordyceps 6*70gm (CNY)"],"11650":["(EC27699)鸟语花香六角木篮","unit","(EC27699)Flower&Bird Hexagon Wooden Basket"],"11736":["金钱羊树脂摆件-M","unit","Golden Fortune Sheep Resin Ornament-M"],"11501":["3头绣球-玫红色","unit","3 Head Hydrangea-Pink"],"00811":["绵纸(桃红)","unit","Cotton Paper (Dark Pink)"],"40085":["双喜迎春速炖汤礼盒","box","Double Blessings Quick Stew Herbal Soup Gift Box"],"10177":["冬虫夏草菌丝体纯液 3.5g/20ml*6瓶","box","Pure Extract Of Cordyceps Sinensis Mycelia 3.5g/20ml*6 Btls"],"80485":["老山泡参片 40g","box","EYS Matured American Ginseng Slices 40gm"],"50391":["茶花菇礼盒 180gm","box","Selected Quality Tea Mushroom Gift Box 180gm"],"11651":["(EC27839)羊圆角纸篮","unit","(EC27839)Sheep Rounded Edges Paper Basket"],"11737":["Premium-风生水起沙金摆件","unit","Premium-Success & Prosperity Gold Ornament"],"11738":["红色牡丹绣球柿子组合花","unit","Red Colour Peony & Hydrangea Combination"],"11652":["(EC27899)双舞狮3D木篮","unit","(EC27899) 3D Lion Dance Wooden Basket"],"11739":["双绒布灯笼吊结","unit","Twin Velvet Lantern Knot"],"11771":["牡丹花红果组合花","unit","Peony Crabapple Combination"],"80803":["珍珠燕片 (3片装) (H)","box","Pearl Bird's Nest (3pcs) (H)"],"10604":["EYS 海参养生精 8x70ml","box","EYS Essence Of Sea Cucumber 8*70ml"],"11653":["(EC27939)仿亚克力舞狮圆角纸篮","unit","(EC27939)Acrylic Lion Dance Rounded Edges Paper Basket"],"11741":["红牡丹&百合组合花","unit","Red Peony & Lily Flower Combination"],"11740":["Premium-财神爷沙金摆件","unit","Premium-God Of Wealth Gold Ornament"],"01197":["绵纸(黄)","unit","Cotton Paper (Yellow)"],"50009":["EYS如意鲍鱼 425gm (红烧)","can","EYS Best Wishes Abalone 425gm"],"40054":["余仁生虫草养生精 4*70ml (新年装)","box","EYS Essence of Cordyceps 4*70ml (CNY)"],"50394":["EYS吉祥鲍鱼 425gm","can","EYS Auspicious Abalone 425gm"],"11654":["(EC27999)葫芦镂空箱","unit","(EC27999)Gourd-Shaped Wooden Box"],"11655":["(EC27999)大红色长托","unit","(EC27999)Red Wood Tray"],"11742":["余仁生祥云亚克力吊结 (7.8cm)","unit","EYS Acrylic Logo Knot with Design (7.8cm)"],"11517":["哑金元宝-M","unit","Matte Gold Ingot - M"],"80652":["余仁生小花燕 (3片装)","box","EYS Hua Yan Bird's Nest (3pcs) (S)"],"11656":["(EC271199)如意镂空木片木篮","unit","(EC271199)Ruyi Board Wooden Basket"],"11744":["单头红牡丹组合花","unit","Single Head Red Peony Flower Combination"],"11743":["吉祥风车摆件","unit","Auspicious Windmill Ornament"],"40083":["(新年装)余仁生低GI蜂蜜 12g*10包","unit","(CNY) EYS Low GI Honey 12g*10sachets"],"50388":["特级鱼鳔礼盒 ±60gm","box","Fine Selected Fish Maw GiftBox ±60gm"],"10725":["余仁生免炖燕窝 3*70ml (新年装)","box","EYS RTD Bird's Nest 3*70ml (CNY)"],"10633":["EYS-泡参熟地鸡精 6*70gm (新年装)","box","EYS-American Ginseng & Shu Di-EOCAS 6*70gm (CNY Version)"],"40044":["余仁生冻干铁棍山药 2x40g","box","EYS Freeze Dried Chinese Yam 2x40g"],"11644":["(EC27399)羊名天下长纸篮","unit","(EC27399)Career Success Paper Basket"],"11728":["彩色木片羊 20cm","unit","Colourful Wooden Goat 20cm"],"11729":["金色陶瓷铜钱羊","unit","Golden Ceramic Copper Coin Sheep"],"40081":["Jujube红枣党参饮 6包*12gm","box","Jujube Glow 6sachet*12gm"],"50414":["黄金干贝(SA)8粒装","box","Golden (SA) Scallop Gift Box 8pcs"],"11645":["(EC27439)亚克力纸篮","unit","(EC27439)Acrylic Paper Basket"],"11730":["招财进宝年年有余冰箱贴 (1Set)","unit","Wealth & Abundance Magnet (1 set)"],"11731":["Premium-金色摇钱树太阳能摆件","unit","Premium-Golden Fortune Tree Solar Ornament"],"80806":["珍珠燕片 (2片装) (H)","box","Pearl Bird's Nest (2pcs) (H)"],"10883":["余仁生参芝酒 500ml","bottle","EYS Sen Zhi Wine 500ml"],"50416":["选装茶花菇 (3-4cm) 80gm","box","Selected Quality Tea Mushroom (3-4cm) 80gm"],"40056":["余仁生虫草乌鸡养生精 4*70gm (新年装)","box","EYS Essence of Black Boned Chicken with Cordyceps 4*70gm (CNY)"],"11646":["(EC27499)羊帆起航长纸篮","unit","(EC27499)Sailboat Paper Basket"],"11732":["羊帆起航船帆","unit","Sail to Success"],"50392":["选装茶花菇 (3-4cm) 120gm","box","Selected Quality Tea Mushroom (3-4cm) 120gm"],"10711":["(满地黄金) 姜黄素礼盒 10sachets*2gm","box","(CNY) Teramin Gift Box 10sachets*2gm"],"90111":["HM 柚子蜂蜜 500gm","unit","HM Honey with Yuzu 500gm"],"11647":["(EC27539)福字木牌织锦纸篮","unit","(EC27539) 'Fok' Board Brocade Paper Basket"],"11733":["两头牡丹红色梅花组合花","unit","Two Head Peony Red Plum Bossom Combination"],"11058":["Tray- Honey 500gm","pc","Tray- Honey 500gm"],"10749":["余仁生冰糖燕窝 6*70ml","box","EYS Bird's Nest with Rock Sugar 6*70ml"],"10777":["(新年装)爱视力 10 sachets x 20ml","unit","(CNY) I-Bright 10 sachets x 20ml"],"11648":["(EC27599)红2合1长短展示托","unit","(EC27599)[Dark Red] 2 in 1 Wood Tray with T Stand"],"11734":["舞狮针织吊饰","unit","Lion Knitting Hanging Decor"],"11735":["Premium-日进斗金树脂摆件","unit","Premium-Prosperity & Wealth Ornament"],"11649":["(EC27639)葫芦圆角纸篮","unit","(EC27639)Gourd Rounded Edges Paper Basket"],"11319":["福字储存罐","unit","\"FUK\" Storage Box"],"02619":["单头牡丹-黄色","unit","Single Head Yellow Peony"],"70126":["余仁生雪梨红枣药材汤 102克","pack","EYS Pear & Red Dates Herbal Soup Mix 102gm"],"11639":["(EC27299)木托手提篮","unit","(EC27299)Wooden Tray Basket with Handle"],"11722":["单头红牡丹-两束满天星组合花","unit","Single Head Red Peony with Two Gypsophila Combination"],"11721":["福字绒布灯笼吊结","unit","\"FUK\" Lantern in Velvet with Logo"],"10724":["余仁生免炖燕窝 2*70ml (新年装)","box","EYS RTD Bird's Nest 2*70ml (CNY)"],"02300":["(余仁生)贡品黄金雪耳礼盒 100gm","box","EYS Golden Snow Fungus Gift Box 100gm"],"11641":["(EC27329)[褐]2合1长短展示托","unit","(EC27329)[Brown] 2 in 1 Wood Tray with Stand"],"11724":["Premium-红色财神爷太阳能摆件","unit","Premium-God Of Wealth Solar Ornament in Red"],"11723":["羊羊得亿挂饰","unit","Fortune Hanging Decor"],"10848":["余仁生花旗参养生精 8*70ml","box","EYS Essence of American Ginseng 8*70ml"],"11642":["(EC27339)福字绒布六角纸篮","unit","(EC27339)'Fok' Flannel Paper Basket"],"11725":["单头粉红牡丹","unit","Single Head Pink Peony"],"10688":["(新年装)余仁生海参养生精 4*70ml","box","(CNY) EYS Essence Of Sea Cucumber 4*70ml"],"10865":["(新年装)亚麻丹参活力餐礼盒 30g*8包","box","(CNY) Flaxseed And Dan Shen MultiGrain Drink GiftBox 30g*8s"],"11643":["(EC27369)浅褐灰藤篮","unit","(EC27369)XX26229AA Grey Beige Weaving Basket"],"11726":["五头蝴蝶兰","unit","Five Head Phalaenopsis Orchid"],"11727":["织锦布福字贴 (10cm)","unit","'FUK' Sticker in Brocade (10cm)"],"02299":["(余仁生)红烧极品鲍鱼 425gm","can","EYS Braised Premium Abalone 425gm"],"10818":["(余仁生)补气润肺汤礼盒 82gm","box","EYS Invigorating Qi & Lung Nourishing Soup Gift Box 82gm"],"40047":["(新年装)余仁生明目茶 4g*12袋","box","(CNY) EYS Ming Mu Tea 4g*12sachets"],"11635":["(EC27199)羊绒布六角纸篮","unit","(EC27199) Goat Flannel Hexagon Paper Basket"],"11719":["复古灯笼","unit","Vintage Lantern"],"10775":["余仁生吉祥陈皮山楂条 130g","unit","EYS Hawthorn Stick with Tangerine Peel 130g"],"10712":["(福寿绵延) 抗酸茶礼盒 10sachets*2.5gm","box","(CNY) Rooibos Tea Gift Box 10sachets*2.5gm"],"11636":["(EC27229)红金横竖编手提藤篮","unit","(EC27229)HL26024A Red&Gold Cross Weaving Basket w Handle"],"11720":["金属灯笼吊结","unit","Lantern Knot with Logo"],"10717":["燕窝饮 (燕窝+奇亚籽+班兰叶) 1*170ml","bottle","Bird's Nest Drink (Bird's Nest+Chia Seed+Pandan) 1*170ml"],"10718":["燕窝饮 (燕窝+藜麦+桂圆+红枣) 1*170ml","bottle","Bird's Nest Drink (Bird's Nest+Quinoa+Longan+Red Dates) 1*170ml"],"40049":["冻干桂花枸杞银耳羹 15g*4包 (新年装)","box","Freeze-dried Snow Fungus-Osmanthus, Wolfberry 15g*4sachets (CNY)"],"11633":["(EC27139)红竖浅褐横编手提藤篮","unit","(EC27139)GH26-5005 Red Middle Beige Weaving Basket"],"11718":["满天星-玫红色","unit","Gypsophila- Rose Pink"],"40048":["冻干红枣枸杞银耳羹 15g*4包 (新年装)","box","Freeze-dried Snow Fungus-Red Dates, Wolfberry 15g*4sachets (CNY)"],"10682":["余仁生蜂蜜烤核桃 108g","box","EYS Honey Roasted Walnut 108g"],"10639":["燕窝饮 (燕窝+香茅+雪耳) 1*170ml","bottle","Bird's Nest Drink (Bird's Nest+Lemongrass+Fungus) 1*170ml"],"80711":["人参 25克±","box","Ginseng 25gm±"],"11634":["(EC27169)喜气洋洋纸篮","unit","(EC27169)Xiqi YangYang Paper Basket"],"00697":["百花齐放 (礼篮 E139)","pcs","The Rhythm of Spring"],"00698":["喜气羊羊 (礼篮 E169)","pcs","Happiness Abounds"],"00699":["发羊光大 (礼篮 E199)","pcs","Soaring Success"],"00700":["迎春接福 (礼篮 E229)","pcs","Spring Blessings"],"00701":["鸿福齐天 (礼篮 E239)","pcs","Infinite Luck"],"00702":["招财纳福 (礼篮 E269)","pcs","Bountiful & Blessed"],"00703":["锦衣玉食 (礼篮 E299)","pcs","Prosperity & Opulence"],"00704":["财运当头 (礼篮 E329)","pcs","Great Prosperity"],"00705":["福星高照 (礼篮 E339)","pcs","Blessed Fortune"],"00706":["万福临门 (礼篮 E369)","pcs","Best Wishes"],"00707":["羊名天下 (礼篮 E399)","pcs","Success & Prosperity"],"00708":["年年有余 (礼篮 E439)","pcs","Prosperous Wealth"],"00709":["羊帆起航 (礼篮 E499)","pcs","A Bright Journey"],"00710":["迎春纳福 (礼篮 E539)","pcs","Embrace Fortune & Spring"],"00711":["日进斗金 (礼篮 E599)","pcs","Abundance & Prosperity"],"00712":["福禄兴荣 (礼篮 E639)","pcs","Glorious Treasures"],"00713":["繁花似锦 (礼篮 E699)","pcs","Peace & Prosperity"],"00714":["羊瑞盈门 (礼篮 E839)","pcs","Propitious Blessings"],"00715":["狮来运转 (礼篮 E899)","pcs","Lucky Blessings"],"00716":["吉狮献福 (礼篮 E939)","pcs","Auspicious Blessings"],"00717":["盆满钵满 (礼篮 E999)","pcs","Wealth & Fortune"],"00718":["祥瑞如意 (礼篮 E1199)","pcs","Prosperity Contentment"],"00719":["锦绣前程 (礼篮 E1399)","pcs","Brilliant Prospects"],"00720":["祥运亨通 (礼篮 E1599)","pcs","Brilliant Future"],"00721":["吉祥如意 (礼篮 E1699)","pcs","Auspicious Contentment"],"00722":["福满乾坤 (礼篮 E1999)","pcs","World of Fortune"]};
+const catOf = (D) => Object.assign({}, CATALOG, D.catalog || {});
+// Give every product already keyed in the name and unit from the material list. Returns how many changed.
+function applyCatalog(nd) {
+  const cat = catOf(nd); let n = 0;
+  Object.keys(nd.prods).forEach((c) => { const e = cat[c]; if (e && (nd.prods[c][0] !== e[0] || nd.prods[c][1] !== e[1])) { nd.prods[c] = [e[0], e[1]]; n++; } });
+  return n;
+}
+// Read a material list file: CSV/TSV (code,name,unit[,english]) or JSON {code:[name,unit,english]}.
+// A longer barcode is cut to its last 5 digits.
+function parseList(text) {
+  const out = {}; text = String(text).replace(/^\uFEFF/, '');
+  const put = (code, name, unit, en) => {
+    const d = String(code || '').replace(/\D/g, ''); name = String(name || '').trim();
+    if (d.length < 5 || !name) return; out[d.slice(-5)] = [name, String(unit || 'pcs').trim().toLowerCase() || 'pcs', String(en || '').trim()];
+  };
+  const t = text.trim();
+  if (t[0] === '{') { try { const o = JSON.parse(t); Object.keys(o).forEach((k) => { const v = o[k]; if (Array.isArray(v)) put(k, v[0], v[1], v[2]); }); } catch (e) {} return out; }
+  const sep = t.split('\n')[0].split('\t').length > t.split('\n')[0].split(',').length ? '\t' : ',';
+  t.split(/\r?\n/).forEach((line) => {
+    const cells = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) { const ch = line[i];
+      if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+      else if (ch === '"') q = true; else if (ch === sep) { cells.push(cur); cur = ''; } else cur += ch; }
+    cells.push(cur); put(cells[0], cells[1], cells[2], cells[3]);
+  });
+  return out;
+}
+const LS = 'storeroom-locator-v1';
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const rng = (a, b) => a === b ? String(a) : a + '–' + b;
+
+function newGroup(id, name, code, type, floor, map) {
+  const g = { id, name, code, type, floor, map, L: 1, D: type === 'stack' ? 3 : 2, H: type === 'pallet' ? 1 : 2, boxes: [] };
+  if (type === 'rack') { g.tiers = [2, 2, 2]; g.H = 6; }
+  return g;
+}
+function seedDoc() {
+  return { v: 1, savedAt: 0, prods: {}, order: ['A', 'B', 'C'], groups: {
+    A: newGroup('A', 'Stack A', 'A', 'stack', 1, { x: .29, y: .41, w: .31, h: .54 }),
+    B: newGroup('B', 'Rack B', 'B', 'rack', 1, { x: .73, y: .42, w: .18, h: .53 }),
+    C: newGroup('C', 'Pallet C', 'C', 'pallet', 1, { x: .06, y: .04, w: .18, h: .28 })
+  } };
+}
+const isRack = (G) => G.type === 'rack';
+function layerName(G, i) {
+  if (isRack(G)) return i === 0 ? 'Outer (front stock)' : (i === G.D - 1 ? 'Inner (behind)' : 'Middle ' + i);
+  return 'Row ' + (i + 1) + (i === 0 ? ' · front' : '');
+}
+const depthName = (G, b) => b.d > 1 ? (isRack(G) ? 'Layers ' : 'Rows ') + rng(b.z + 1, b.z + b.d) : layerName(G, b.z).split(' (')[0];
+function tierStart(G, t) { let s = 0; for (let k = t + 1; k < G.tiers.length; k++) s += G.tiers[k]; return s; }
+function tierOfRow(G, r) { for (let t = 0; t < G.tiers.length; t++) { const st = tierStart(G, t); if (r >= st && r < st + G.tiers[t]) return t; } return 0; }
+function whereOf(G, b) {
+  if (isRack(G)) return 'Tier ' + (tierOfRow(G, b.y + b.h - 1) + 1) + ' › Bay ' + rng(b.x + 1, b.x + b.w);
+  return 'Level ' + rng(G.H - b.y - b.h + 1, G.H - b.y) + ' › Col ' + rng(b.x + 1, b.x + b.w);
+}
+const hits = (a, x, w, y, h, z, d) => !(a.x + a.w <= x || a.x >= x + w || a.y + a.h <= y || a.y >= y + h || a.z + a.d <= z || a.z >= z + d);
+function fits3(G, x, w, y, h, z, d, skip) {
+  if (x < 0 || y < 0 || z < 0 || x + w > G.L || y + h > G.H || z + d > G.D) return false;
+  if (isRack(G) && tierOfRow(G, y) !== tierOfRow(G, y + h - 1)) return false;
+  return !G.boxes.some((b, i) => i !== skip && hits(b, x, w, y, h, z, d));
+}
+function settle(G, x, w, z, d, h, skip, tier) {
+  let ceil = 0, floor = G.H;
+  if (isRack(G)) { ceil = tierStart(G, tier); floor = ceil + G.tiers[tier]; }
+  let top = floor;
+  G.boxes.forEach((b, i) => { if (i !== skip && b.y >= ceil && b.y < floor && hits(b, x, w, 0, G.H, z, d)) top = Math.min(top, b.y); });
+  const y = top - h;
+  return y >= ceil && fits3(G, x, w, y, h, z, d, skip) ? y : null;
+}
+function stackOf(G) {
+  const m = {};
+  G.boxes.forEach((b, bi) => { for (let x = b.x; x < b.x + b.w; x++) for (let z = b.z; z < b.z + b.d; z++) (m[x + ',' + z] = m[x + ',' + z] || []).push(bi); });
+  Object.keys(m).forEach((k) => m[k].sort((a, b) => G.boxes[a].y - G.boxes[b].y));
+  return m;
+}
+function validDoc(o) {
+  return o && typeof o === 'object' && o.groups && typeof o.groups === 'object' && Array.isArray(o.order) && o.prods && typeof o.prods === 'object'
+    && o.order.every((id) => o.groups[id] && Array.isArray(o.groups[id].boxes));
+}
+function loadLocal() { try { const t = localStorage.getItem(LS); const o = t ? JSON.parse(t) : null; return validDoc(o) ? o : null; } catch (e) { return null; } }
+function saveLocal(doc) { try { localStorage.setItem(LS, JSON.stringify(doc)); } catch (e) {} }
+
+// ---------------- app ----------------
+class App extends Component {
+  constructor() {
+    super();
+    this.undoStack = [];
+    this.state = { doc: loadLocal() || seedDoc(), sync: 'starting',
+      screen: 'floor', floor: 1, group: null, view: 'top', layer: 0, editing: false,
+      sel: null, stack: null, selBox: null, selCells: [], query: '', focus: null,
+      nameEdit: null, addOpen: false, addCode: '', addName: '', addQty: '', addUnit: '',
+      tierSel: 0, ghost: null, moving: null, msg: '', toast: null,
+      mapEdit: false, mapSel: null, mapGhost: null, sheet: null, newType: 'stack', importDoc: null, ioMsg: '' };
+  }
+  componentDidMount() { if (this.state.doc.listVersion !== 2) this.commit((nd) => { applyCatalog(nd); nd.listVersion = 2; }); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} this.initCloud(); }
+  componentWillUnmount() { if (this.unsub) this.unsub(); }
+
+  // ----- saving: phone (localStorage) + Claude account (db) -----
+  async initCloud() {
+    const cl = window.claude;
+    if (!cl || !cl.use) { this.setState({ sync: 'local' }); return; }
+    let db = null, user = null;
+    try { [db, user] = await Promise.all([cl.use('db'), cl.use('user')]); } catch (e) {}
+    const id = user ? await user.id() : null;
+    if (!db || !id) { this.setState({ sync: 'local' }); return; }
+    this.ref = db.doc('data/users/' + id + '/storeroom');
+    const timer = setTimeout(() => { if (!this.cloudSeen) this.setState({ sync: 'offline' }); }, 10000);
+    this.unsub = this.ref.onSnapshot((snap) => {
+      if (snap.metadata && snap.metadata.fromCache && this.cloudSeen) return;
+      if (!snap.metadata || !snap.metadata.fromCache) { clearTimeout(timer); this.cloudSeen = true; }
+      let remote = null;
+      if (snap.exists) { try { remote = JSON.parse(snap.data().json); } catch (e) { remote = null; } }
+      const local = this.state.doc;
+      if (remote && validDoc(remote) && remote.savedAt > local.savedAt && !this.dirty && !this.writing) {
+        saveLocal(remote); this.setState({ doc: remote, sync: 'saved' });
+      } else if ((!remote || local.savedAt > remote.savedAt) && local.savedAt > 0) {
+        this.dirty = true; this.flush();
+      } else if (!this.dirty && !this.writing) this.setState({ sync: 'saved' });
+    }, () => { clearTimeout(timer); this.setState({ sync: 'error' }); });
+  }
+  schedule() {
+    this.dirty = true;
+    if (!this.ref) return;
+    clearTimeout(this.saveT);
+    this.saveT = setTimeout(() => this.flush(), 700);
+    if (this.state.sync !== 'offline') this.setState({ sync: 'saving' });
+  }
+  async flush(retry) {
+    if (!this.ref || this.writing || !this.dirty) return;
+    this.writing = true; this.dirty = false;
+    const doc = this.state.doc;
+    try {
+      await this.ref.set({ json: JSON.stringify(doc), savedAt: doc.savedAt });
+      this.writing = false;
+      if (this.dirty) this.flush(); else this.setState({ sync: 'saved' });
+    } catch (e) {
+      this.writing = false; this.dirty = true;
+      const code = e && e.code;
+      if (code === 'unavailable' && !retry) setTimeout(() => this.flush(true), 1500 + Math.random() * 1500);
+      else this.setState({ sync: code === 'quota_exceeded' ? 'full' : 'error' });
+    }
+  }
+  // every change to stored data goes through here
+  commit(fn, ui, undoText) {
+    const prev = this.state.doc, nd = clone(prev);
+    if (fn(nd) === false) return;
+    nd.savedAt = Date.now();
+    if (undoText) { this.undoStack.push(prev); if (this.undoStack.length > 20) this.undoStack.shift(); }
+    saveLocal(nd);
+    const extra = undoText ? { toast: { text: undoText, undo: true, t: Date.now() } } : {};
+    this.setState(Object.assign({ doc: nd }, ui || {}, extra), () => this.schedule());
+    if (undoText) { clearTimeout(this.toastT); this.toastT = setTimeout(() => this.setState({ toast: null }), 6000); }
+  }
+  undo() {
+    const prev = this.undoStack.pop(); if (!prev) return;
+    const nd = clone(prev); nd.savedAt = Date.now(); saveLocal(nd);
+    this.setState({ doc: nd, toast: null, sel: null, stack: null, selBox: null, selCells: [], ghost: null, moving: null }, () => this.schedule());
+  }
+  toast(text) { clearTimeout(this.toastT); this.setState({ toast: { text } }); this.toastT = setTimeout(() => this.setState({ toast: null }), 4000); }
+
+  // ----- backup -----
+  async exportBackup() {
+    const json = JSON.stringify(this.state.doc, null, 1);
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    const filename = 'storeroom-backup-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.json';
+    let dl = null;
+    try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) {}
+    if (dl) {
+      try { await dl.save({ filename, data: json }); this.setState({ ioMsg: 'Backup saved as ' + filename }); return; }
+      catch (e) { this.setState({ ioMsg: 'Download was cancelled or blocked. You can use Copy backup instead.' }); return; }
+    }
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      a.download = filename; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      this.setState({ ioMsg: 'Backup saved to Downloads as ' + filename });
+    } catch (e) { this.setState({ ioMsg: 'Download failed. Use Copy backup and paste it into a note.' }); }
+  }
+  async copyBackup() {
+    try { await navigator.clipboard.writeText(JSON.stringify(this.state.doc)); this.setState({ ioMsg: 'Backup copied. Paste it into a note or chat to keep it.' }); }
+    catch (e) { this.setState({ ioMsg: 'Copy was blocked by the browser.' }); }
+  }
+  importList(e) {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const list = parseList(r.result), n = Object.keys(list).length;
+      if (!n) { this.setState({ listMsg: 'No codes found in that file. It needs a code column and a name column.' }); return; }
+      let renamed = 0;
+      this.commit((nd) => { nd.catalog = Object.assign({}, nd.catalog || {}, list); renamed = applyCatalog(nd); }, null, 'Imported ' + n + ' codes');
+      this.setState({ listMsg: 'Imported ' + n + ' codes. ' + renamed + ' product name' + (renamed === 1 ? '' : 's') + ' in your boxes updated.' });
+    };
+    r.readAsText(f); e.target.value = '';
+  }
+  exportList() {
+    const cat = catOf(this.state.doc), q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+    const csv = '\uFEFFcode,name,unit,english\n' + Object.keys(cat).sort().map((k) => [k, cat[k][0], cat[k][1], cat[k][2] || ''].map(q).join(',')).join('\n');
+    try {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = 'material-list.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      this.setState({ listMsg: 'Material list saved to Downloads.' });
+    } catch (err) { this.setState({ listMsg: 'Download failed.' }); }
+  }
+  pickImport(e) {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      let o = null; try { o = JSON.parse(String(r.result)); } catch (err) {}
+      if (!validDoc(o)) { this.setState({ ioMsg: 'That file is not a store room backup.' }); return; }
+      this.setState({ importDoc: o, ioMsg: '' });
+    };
+    r.readAsText(f);
+    e.target.value = '';
+  }
+
+  // ---------------- render ----------------
+  render() {
+    const s = this.state, D = s.doc, P = D.prods;
+    const set = (o) => this.setState(o);
+    const CAT = catOf(D);
+    const pName = (c) => P[c] ? P[c][0] : (CAT[c] ? CAT[c][0] : '(no name)');
+    const pUnit = (c) => P[c] ? P[c][1] : (CAT[c] ? CAT[c][1] : 'pcs');
+    const short = (c) => pName(c).split(' ')[0];
+    const G = s.group && D.groups[s.group] ? D.groups[s.group] : null;
+    const screen = G || s.screen !== 'group' ? s.screen : 'floor';
+    return html`<div class="app">
+      <div class="main">
+        ${s.moving ? html`<div class="banner"><div>${s.msg || ('Moving box ' + s.moving.label + ' (' + s.moving.w + ' wide × ' + s.moving.h + ' high). Open a group in Front view, pick the row, then tap the top-left empty cell where it goes.')}</div><button class="btn light sm" onClick=${() => set({ moving: null, msg: '' })}>Cancel</button></div>` : null}
+        ${screen === 'floor' ? this.renderFloor(pName) : null}
+        ${screen === 'group' ? this.renderGroup(G, pName, pUnit, short) : null}
+        ${screen === 'search' ? this.renderSearch(pName, pUnit) : null}
+      </div>
+      <nav class="nav">
+        <button class=${screen !== 'search' ? 'on' : ''} onClick=${() => set({ screen: 'floor', sel: null, stack: null, editing: false, selCells: [], selBox: null, focus: null, mapEdit: false })}>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/></svg>Map</button>
+        <button class=${screen === 'search' ? 'on' : ''} onClick=${() => set({ screen: 'search', sel: null, stack: null, editing: false, mapEdit: false })}>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Find product</button>
+      </nav>
+      ${this.renderSheet(G, pName, pUnit, short)}
+      ${s.toast ? html`<div class="toast" role="status"><span>${s.toast.text}</span>${s.toast.undo ? html`<button onClick=${() => this.undo()}>Undo</button>` : null}</div>` : null}
+    </div>`;
+  }
+
+  syncChip() {
+    const t = { starting: ['Connecting…', '#8A867D'], saving: ['Saving…', '#E9BA5C'], saved: ['Saved to account', '#94CF97'],
+      local: ['Saved on this phone', '#94CF97'], offline: ['Offline · saved on phone', '#E9BA5C'], error: ['Not synced · tap for backup', RED], full: ['Storage full', RED] }[this.state.sync];
+    return html`<button class="chip" onClick=${() => this.setState({ sheet: 'backup', ioMsg: '' })} aria-label="Saving and backup"><i style=${'background:' + t[1]}></i>${t[0]}</button>`;
+  }
+
+  // ---------- floor map ----------
+  renderFloor(pName) {
+    const s = this.state, D = s.doc, set = (o) => this.setState(o);
+    const ids = D.order.filter((id) => D.groups[id].floor === s.floor);
+    const mapDown = (id) => (e) => {
+      if (!s.mapEdit) return;
+      const r = e.currentTarget.parentElement.getBoundingClientRect(), g = D.groups[id];
+      const resize = e.target && e.target.dataset && e.target.dataset.h === '1';
+      this.mdrag = { id, resize, sx: e.clientX, sy: e.clientY, W: r.width, H: r.height, m: Object.assign({}, g.map), on: false };
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+      set({ mapSel: id });
+    };
+    const mapMove = (e) => {
+      const g = this.mdrag; if (!g) return;
+      const dx = (e.clientX - g.sx) / g.W, dy = (e.clientY - g.sy) / g.H;
+      if (!g.on && Math.abs(e.clientX - g.sx) + Math.abs(e.clientY - g.sy) < 6) return;
+      g.on = true;
+      const m = Object.assign({}, g.m);
+      if (g.resize) { m.w = Math.max(.08, Math.min(1 - m.x, g.m.w + dx)); m.h = Math.max(.06, Math.min(1 - m.y, g.m.h + dy)); }
+      else { m.x = Math.max(0, Math.min(1 - m.w, g.m.x + dx)); m.y = Math.max(0, Math.min(1 - m.h, g.m.y + dy)); }
+      set({ mapGhost: { id: g.id, m } });
+    };
+    const mapUp = () => {
+      const g = this.mdrag; this.mdrag = null; if (!g) return;
+      const gh = this.state.mapGhost;
+      if (g.on && gh) { this.mapDragged = Date.now(); this.commit((nd) => { nd.groups[g.id].map = gh.m; }, { mapGhost: null }); }
+    };
+    const openGroup = (id) => () => {
+      if (this.mapDragged && Date.now() - this.mapDragged < 500) { this.mapDragged = 0; return; } this.mapDragged = 0;
+      if (s.mapEdit) { set({ mapSel: id }); return; }
+      set({ screen: 'group', group: id, view: 'top', layer: 0, editing: false, sel: null, stack: null, selBox: null, selCells: [], focus: null, msg: '' });
+    };
+    const ms = s.mapSel && D.groups[s.mapSel] ? D.groups[s.mapSel] : null;
+    return html`<div class="col">
+      <div class="row between">
+        <div><div class="sub">New Year stock · 年货</div><h1>Store room</h1></div>
+        <div class="seg" role="group" aria-label="Floor">
+          ${[1, 2].map((f) => html`<button class=${s.floor === f ? 'on' : ''} onClick=${() => set({ floor: f, mapSel: null })}>${f}F</button>`)}
+        </div>
+      </div>
+      <div class="row between">${this.syncChip()}
+        <button class=${'btn sm ' + (s.mapEdit ? 'red' : 'ghost')} onClick=${() => set({ mapEdit: !s.mapEdit, mapSel: null })}>${s.mapEdit ? 'Done' : 'Edit map'}</button></div>
+      <button class="searchbar" onClick=${() => set({ screen: 'search', mapEdit: false })}>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Product code or name · 编号或货名</button>
+      <div class=${'map' + (s.mapEdit ? ' editing' : '')}>
+        <span class="north" aria-hidden="true">N ↑</span>
+        ${ids.map((id) => {
+          const g = D.groups[id], T = TYPE[g.type], m = s.mapGhost && s.mapGhost.id === id ? s.mapGhost.m : g.map;
+          const lanes = []; for (let i = 0; i < Math.min(g.D, 8); i++) lanes.push(html`<span style=${'border-left:' + (i ? '1.5px solid ' + T.stroke : 'none')}></span>`);
+          return html`<button class="grp" aria-label=${'Open ' + g.name} onClick=${openGroup(id)} onPointerDown=${mapDown(id)} onPointerMove=${mapMove} onPointerUp=${mapUp} onPointerCancel=${mapUp}
+            style=${'left:' + m.x * 100 + '%;top:' + m.y * 100 + '%;width:' + m.w * 100 + '%;height:' + m.h * 100 + '%;background:' + T.fill + ';border-color:' + (s.mapSel === id ? '#fff' : T.stroke) + ';touch-action:' + (s.mapEdit ? 'none' : 'auto')}>
+            ${lanes}<span class="tag"><b style=${'color:' + T.bg}>${g.code}</b><small>${T.short}</small></span>
+            ${s.mapEdit ? html`<span class="handle" data-h="1" aria-hidden="true"></span>` : null}
+          </button>`;
+        })}
+        ${!ids.length ? html`<div class="empty-map"><b>${s.floor === 2 ? '2nd floor is empty' : 'No groups on this floor'}</b><span>Tap Edit map, then Add group.</span></div>` : null}
+        <span class="maphint">${s.mapEdit ? 'Drag to move · drag the corner to resize' : 'Top view · tap a group to open'}</span>
+      </div>
+      ${s.mapEdit ? html`<div class="panel col">
+        ${ms ? html`<div class="row between"><b>${ms.name}</b><span class="sub">${TYPE[ms.type].name}</span></div>
+          <div class="row gap">
+            <label class="f grow">Name · 名称<input type="text" lang="zh" key=${'n' + ms.id} defaultValue=${ms.name} onChange=${(e) => { const v = e.target.value.trim(); if (v) this.commit((nd) => { nd.groups[ms.id].name = v.slice(0, 24); }); }}/></label>
+            <label class="f" style="width:90px">Box code<input type="text" key=${'c' + ms.id} defaultValue=${ms.code} maxLength="3" onChange=${(e) => { const v = e.target.value.trim().toUpperCase(); if (v) this.commit((nd) => { nd.groups[ms.id].code = v.slice(0, 3); }); }}/></label>
+          </div>
+          <div class="row gap">
+            <button class="btn ghost grow" onClick=${() => this.commit((nd) => { nd.groups[ms.id].floor = ms.floor === 1 ? 2 : 1; }, { mapSel: null })}>Move to ${ms.floor === 1 ? '2F' : '1F'}</button>
+            <button class="btn danger grow" onClick=${() => { if (ms.boxes.length) { this.toast(ms.name + ' still has ' + ms.boxes.length + ' boxes. Empty it first.'); return; }
+              this.commit((nd) => { delete nd.groups[ms.id]; nd.order = nd.order.filter((x) => x !== ms.id); }, { mapSel: null }, 'Deleted ' + ms.name); }}>Delete group</button>
+          </div>` : html`<div class="sub">Tap a group to rename or delete it, or add a new one.</div>`}
+        <button class="btn red" onClick=${() => set({ sheet: 'newgroup', newType: 'stack' })}>+ Add group on ${s.floor}F</button>
+      </div>` : html`<div class="col tight">
+        ${ids.map((id) => { const g = D.groups[id], T = TYPE[g.type]; return html`<button class="listrow" onClick=${openGroup(id)}>
+          <span class="sq" style=${'background:' + T.bg + ';color:' + T.ink}>${g.code}</span>
+          <span class="grow"><b>${g.name}</b> <span class="sub">· ${T.name}</span></span><span class="sub">${g.boxes.length} boxes</span></button>`; })}
+      </div>`}
+    </div>`;
+  }
+
+  // ---------- group (top / front) ----------
+  renderGroup(G, pName, pUnit, short) {
+    const s = this.state, D = s.doc, set = (o) => this.setState(o);
+    const T = TYPE[G.type], gid = G.id, rack = isRack(G);
+    const isTop = s.view === 'top', li = Math.min(s.layer, G.D - 1);
+    const cols = isTop ? G.D : G.L, rows = isTop ? G.L : G.H;
+    const cellH = Math.max(30, Math.min(72, Math.floor((isTop ? 340 : 300) / rows) - 3));
+    const gridW = Math.min(window.innerWidth || 390, 560) - 32 - 24 - 44;
+    const colW = gridW / cols;
+    const ts = rack ? Math.min(s.tierSel, G.tiers.length - 1) : 0;
+    const stacks = stackOf(G);
+    const shapes = [];
+    if (isTop) {
+      const byTop = {};
+      Object.keys(stacks).forEach((k) => { const t = stacks[k][0]; (byTop[t] = byTop[t] || []).push(k); });
+      Object.keys(byTop).forEach((t) => {
+        const bi = Number(t), b = G.boxes[bi], ks = byTop[t];
+        const parts = ks.length === b.w * b.d ? [{ gx: b.z, gy: b.x, gw: b.d, gh: b.w, keys: ks }]
+          : ks.map((k) => { const [x, z] = k.split(',').map(Number); return { gx: z, gy: x, gw: 1, gh: 1, keys: [k] }; });
+        parts.forEach((pt) => shapes.push(Object.assign({ bi, b }, pt)));
+      });
+    } else G.boxes.forEach((b, bi) => { if (b.z <= li && li < b.z + b.d) shapes.push({ bi, b, gx: b.x, gy: b.y, gw: b.w, gh: b.h }); });
+    const covered = {};
+    shapes.forEach((sp) => { for (let x = sp.gx; x < sp.gx + sp.gw; x++) for (let y = sp.gy; y < sp.gy + sp.gh; y++) covered[x + ',' + y] = 1; });
+    const selSet = {}; s.selCells.forEach((k) => { selSet[k] = 1; });
+
+    const placeAt = (x, y) => {
+      const m = s.moving;
+      if (isTop) { set({ msg: 'Switch to Front view to place the box.' }); return; }
+      const src = D.groups[m.g] && D.groups[m.g].boxes[m.bi]; if (!src) { set({ moving: null }); return; }
+      if (!fits3(G, x, src.w, y, src.h, li, src.d, m.g === gid ? m.bi : -1)) { set({ msg: 'Box ' + src.label + ' (' + src.w + ' wide × ' + src.h + ' high' + (src.d > 1 ? ' × ' + src.d + ' deep' : '') + ') does not fit there. Tap the top-left cell of a free space big enough.' }); return; }
+      const nbi = m.g === gid ? G.boxes.length - 1 : G.boxes.length;
+      this.commit((nd) => { const mv = nd.groups[m.g].boxes.splice(m.bi, 1)[0]; mv.x = x; mv.y = y; mv.z = li; nd.groups[gid].boxes.push(mv); },
+        { moving: null, msg: '', sel: { g: gid, bi: nbi } }, 'Moved box ' + src.label);
+    };
+    const cells = []; let emptyN = 0;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const key = x + ',' + y, on = !!selSet[key];
+      if (!covered[key]) emptyN++;
+      cells.push(html`<button class="cell" aria-label=${'Empty cell ' + (x + 1) + ', ' + (y + 1)} style=${'grid-column:' + (x + 1) + ';grid-row:' + (y + 1) + ';background:' + (on ? '#4A1820' : (s.editing || s.moving ? '#242423' : '#1A1A19')) + ';border:' + (on ? '2px solid ' + RED : '1px dashed #4A4844')}
+        onClick=${() => { if (s.moving) { placeAt(x, y); return; } if (!s.editing) return; const nx = Object.assign({}, selSet); if (nx[key]) delete nx[key]; else nx[key] = 1; set({ selCells: Object.keys(nx), selBox: null, msg: '' }); }}></button>`);
+    }
+    const dragStart = (sp) => (e) => {
+      if (!s.editing || e.button > 0) return;
+      const grid = e.currentTarget.parentElement, r = grid.getBoundingClientRect();
+      const k = grid.offsetWidth ? r.width / grid.offsetWidth : 1, b = sp.b;
+      this.drag = { bi: sp.bi, gx: isTop ? b.z : b.x, gy: isTop ? b.x : b.y, gw: isTop ? b.d : b.w, gh: isTop ? b.w : b.h, sx: e.clientX, sy: e.clientY, px: (r.width + 3 * k) / cols, py: (r.height + 3 * k) / rows, on: false };
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+    };
+    const dragMove = (e) => {
+      const g = this.drag; if (!g) return;
+      const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
+      if (!g.on && Math.abs(dx) + Math.abs(dy) < 8) return;
+      g.on = true;
+      const nx = Math.max(0, Math.min(cols - g.gw, Math.round(g.gx + dx / g.px)));
+      const ny = Math.max(0, Math.min(rows - g.gh, Math.round(g.gy + dy / g.py)));
+      const gh = this.state.ghost; if (gh && gh.x === nx && gh.y === ny) return;
+      const b = G.boxes[g.bi]; let ok, landY = null;
+      if (isTop) { landY = settle(G, ny, b.w, nx, b.d, b.h, g.bi, rack ? tierOfRow(G, b.y + b.h - 1) : 0); ok = landY !== null; }
+      else ok = fits3(G, nx, b.w, ny, b.h, b.z, b.d, g.bi);
+      this.setState({ ghost: { bi: g.bi, x: nx, y: ny, w: g.gw, h: g.gh, ok, landY } });
+    };
+    const dragEnd = (commit) => () => {
+      const g = this.drag; this.drag = null; if (!g || !g.on) return;
+      this.justDragged = Date.now();
+      const gh = this.state.ghost;
+      if (commit && gh && gh.ok && (gh.x !== g.gx || gh.y !== g.gy)) {
+        this.commit((nd) => { const b = nd.groups[gid].boxes[g.bi]; if (isTop) { b.z = gh.x; b.x = gh.y; b.y = gh.landY; } else { b.x = gh.x; b.y = gh.y; } }, { ghost: null, selBox: g.bi, msg: '' });
+      } else this.setState({ ghost: null, msg: gh && !gh.ok ? 'That spot is taken or too small, so the box stayed where it was.' : '' });
+    };
+    const boxes = shapes.map((sp) => {
+      const b = sp.b, wpx = colW * sp.gw;
+      let main, sub, has;
+      if (isTop) {
+        let n = 0; const codes = [];
+        sp.keys.forEach((k) => { n = Math.max(n, stacks[k].length); stacks[k].forEach((bi) => G.boxes[bi].items.forEach((t) => { if (codes.indexOf(t.c) < 0) codes.push(t.c); })); });
+        main = '×' + n; sub = codes.length ? short(codes[0]) + (codes.length > 1 ? ' +' + (codes.length - 1) : '') : '空 empty';
+        has = !!(s.focus && codes.indexOf(s.focus) >= 0);
+      } else {
+        main = b.label; sub = b.items.length ? short(b.items[0].c) + (b.items.length > 1 ? ' +' + (b.items.length - 1) : '') : '空 empty';
+        has = !!(s.focus && b.items.some((t) => t.c === s.focus));
+      }
+      const selected = s.editing ? s.selBox === sp.bi : !!(s.sel && s.sel.g === gid && s.sel.bi === sp.bi);
+      const empty = !isTop && !b.items.length;
+      const fs = wpx < 40 ? 10 : (wpx < 70 ? 12 : 14);
+      const style = 'grid-column:' + (sp.gx + 1) + ' / span ' + sp.gw + ';grid-row:' + (sp.gy + 1) + ' / span ' + sp.gh + ';background:' + (empty ? '#2A2927' : T.bg) + ';color:' + (empty ? '#C9C5BC' : T.ink)
+        + ';border:' + (s.editing ? '1.5px dashed rgba(255,255,255,.55)' : (empty ? '1px dashed ' + T.stroke : '1px solid rgba(0,0,0,.3)'))
+        + ';box-shadow:' + (selected ? '0 0 0 3px ' + (s.editing ? '#fff' : RED) : (has ? '0 0 0 3px ' + RED : 'none'))
+        + ';opacity:' + (s.ghost && s.ghost.bi === sp.bi ? .4 : 1) + ';touch-action:' + (s.editing ? 'none' : 'auto') + ';cursor:' + (s.editing ? 'grab' : 'pointer');
+      return html`<button class="box" style=${style} aria-label=${isTop ? 'Stack, top box ' + b.label : 'Box ' + b.label}
+        onPointerDown=${dragStart(sp)} onPointerMove=${dragMove} onPointerUp=${dragEnd(true)} onPointerCancel=${dragEnd(false)}
+        onClick=${() => {
+          if (this.justDragged && Date.now() - this.justDragged < 500) { this.justDragged = 0; return; } this.justDragged = 0;
+          if (s.editing) { set({ selBox: sp.bi, selCells: [], msg: '' }); return; }
+          if (isTop) set({ stack: { g: gid, keys: sp.keys }, sel: null });
+          else set({ sel: { g: gid, bi: sp.bi }, stack: null, nameEdit: null, addOpen: false, msg: '' });
+        }}>
+        <span class="mono" style=${'font-size:' + fs + 'px'}>${main}</span>
+        ${wpx >= 34 && sp.gh * cellH >= 34 ? html`<span class="bsub">${sub}</span>` : null}
+      </button>`;
+    });
+    const rowLabels = [], tiers = [], colLabels = []; let headLabel;
+    if (isTop) {
+      headLabel = 'Pos';
+      for (let y = 0; y < rows; y++) rowLabels.push({ gr: String(y + 2), t: String(y + 1) });
+      for (let x = 0; x < cols; x++) colLabels.push(rack ? (x === 0 ? 'Outer' : (x === cols - 1 ? 'Inner' : 'Mid')) : 'Row ' + (x + 1));
+    } else {
+      for (let x = 0; x < cols; x++) colLabels.push(String(x + 1));
+      if (rack) {
+        headLabel = 'Bay';
+        for (let t = G.tiers.length - 1; t >= 0; t--) {
+          const y0 = tierStart(G, t), span = G.tiers[t];
+          rowLabels.push({ gr: (y0 + 2) + ' / span ' + span, t: 'Tier ' + (t + 1) });
+          tiers.push(html`<span class="tier" style=${'grid-row:' + (y0 + 1) + ' / span ' + span + ';background:' + (s.editing && ts === t ? '#24324A' : '#1A2231')}></span>`);
+        }
+      } else { headLabel = 'Col'; for (let y = 0; y < rows; y++) rowLabels.push({ gr: String(y + 2), t: 'L' + (rows - y) }); }
+    }
+
+    // edit actions
+    const nextLabel = () => { let m = 0; G.boxes.forEach((b) => { const n = parseInt(String(b.label).replace(/\D/g, ''), 10); if (n > m) m = n; }); return G.code + (m + 1); };
+    const merge = () => {
+      const pts = s.selCells.map((k) => k.split(',').map(Number)); if (!pts.length) return;
+      const a0 = Math.min(...pts.map((p) => p[0])), a1 = Math.max(...pts.map((p) => p[0])), b0 = Math.min(...pts.map((p) => p[1])), b1 = Math.max(...pts.map((p) => p[1]));
+      let nb;
+      if (isTop) {
+        const y = settle(G, b0, b1 - b0 + 1, a0, a1 - a0 + 1, 1, -1, ts);
+        if (y === null) { set({ msg: 'No room there for a new box.' }); return; }
+        nb = { x: b0, w: b1 - b0 + 1, z: a0, d: a1 - a0 + 1, y, h: 1 };
+      } else {
+        if (!fits3(G, a0, a1 - a0 + 1, b0, b1 - b0 + 1, li, 1, -1)) { set({ msg: rack ? 'A box must fit inside one tier and not overlap another box.' : 'That area overlaps another box.' }); return; }
+        nb = { x: a0, w: a1 - a0 + 1, y: b0, h: b1 - b0 + 1, z: li, d: 1 };
+      }
+      nb.label = nextLabel(); nb.items = [];
+      const bi = G.boxes.length;
+      this.commit((nd) => { nd.groups[gid].boxes.push(nb); }, { selCells: [], selBox: bi, sel: { g: gid, bi }, addOpen: true, nameEdit: null, msg: '', addCode: '', addName: '', addQty: '', addUnit: '' });
+    };
+    const split = () => {
+      const b = G.boxes[s.selBox]; if (!b) return;
+      if (b.items.length) { set({ msg: 'Box ' + b.label + ' still has goods. Move them or take them out first.' }); return; }
+      this.commit((nd) => { nd.groups[gid].boxes.splice(s.selBox, 1); }, { selBox: null, selCells: [], sel: null, msg: '' }, 'Removed empty box ' + b.label);
+    };
+    const resize = (key, dlt) => () => {
+      const v = Math.max(1, Math.min(30, G[key] + dlt)); if (v === G[key]) return;
+      if (dlt < 0) {
+        if (key === 'L' && G.boxes.some((b) => b.x + b.w > v)) { set({ msg: 'Boxes are in the last column. Move them first.' }); return; }
+        if (key === 'D' && G.boxes.some((b) => b.z + b.d > v)) { set({ msg: 'Boxes are in the back row. Move them first.' }); return; }
+        if (key === 'H' && G.boxes.some((b) => b.y === 0)) { set({ msg: 'Boxes are on the top level. Move them first.' }); return; }
+      }
+      this.commit((nd) => { const NG = nd.groups[gid]; if (key === 'H') NG.boxes.forEach((b) => { b.y += dlt; }); NG[key] = v; },
+        { selCells: [], selBox: null, layer: Math.min(s.layer, (key === 'D' ? v : G.D) - 1), msg: '' });
+    };
+    const dims = [['Length 长', 'L'], [rack ? 'Depth 深' : 'Rows 排', 'D']]; if (!rack) dims.push(['Height 高', 'H']);
+    const shiftRows = (NG, from, dlt) => NG.boxes.forEach((b) => { if (b.y >= from) b.y += dlt; });
+    const rowUsed = (NG, r) => NG.boxes.some((b) => b.y <= r && r < b.y + b.h);
+    const tierInc = () => this.commit((nd) => { const NG = nd.groups[gid]; shiftRows(NG, tierStart(NG, ts), 1); NG.tiers[ts] += 1; NG.H += 1; }, { msg: '' });
+    const tierDec = () => {
+      const st0 = tierStart(G, ts);
+      if (G.tiers[ts] <= 1) { set({ msg: 'A tier needs at least 1 box of height.' }); return; }
+      if (rowUsed(G, st0)) { set({ msg: 'The top row of Tier ' + (ts + 1) + ' still has boxes. Move them first.' }); return; }
+      this.commit((nd) => { const NG = nd.groups[gid]; shiftRows(NG, st0 + 1, -1); NG.tiers[ts] -= 1; NG.H -= 1; }, { msg: '' });
+    };
+    const tierAdd = () => this.commit((nd) => { const NG = nd.groups[gid]; shiftRows(NG, 0, 2); NG.tiers.push(2); NG.H += 2; }, { tierSel: G.tiers.length, msg: '' });
+    const tierDel = () => {
+      const n = G.tiers.length, h = G.tiers[n - 1];
+      if (n <= 1) { set({ msg: 'The rack needs at least one tier.' }); return; }
+      for (let r = 0; r < h; r++) if (rowUsed(G, r)) { set({ msg: 'The top tier still has boxes. Move them first.' }); return; }
+      this.commit((nd) => { const NG = nd.groups[gid]; shiftRows(NG, h, -h); NG.tiers.pop(); NG.H -= h; }, { tierSel: Math.min(ts, n - 2), msg: '' });
+    };
+    let hint;
+    if (s.msg) hint = s.msg;
+    else if (s.selCells.length) {
+      const pts = s.selCells.map((k) => k.split(',').map(Number));
+      const w = Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0])) + 1, h = Math.max(...pts.map((p) => p[1])) - Math.min(...pts.map((p) => p[1])) + 1;
+      hint = s.selCells.length + ' cell' + (s.selCells.length > 1 ? 's' : '') + ' picked. Merge makes one ' + w + ' × ' + h + ' box, then you add the goods inside it.';
+    } else if (s.selBox != null) hint = 'Box picked. Split removes an empty box so its cells can be re-merged. Drag to move it.';
+    else hint = isTop ? 'Drag the top box of a stack to move it. It lands on the floor' + (rack ? ' of its tier' : '') + ' or on top of the box below.' : 'Drag a box to move it in this row. Tap empty cells, then Merge to make a new box.';
+
+    const step = (label, v, dec, inc) => html`<div class="step"><span>${label}</span><div class="row"><button aria-label=${'Less ' + label} onClick=${dec}>−</button><b>${v}</b><button aria-label=${'More ' + label} onClick=${inc}>+</button></div></div>`;
+    const kind = rack ? 'Rack · ' + G.tiers.length + ' tiers · ' + G.L + ' long × ' + G.D + ' deep' : TYPE[G.type].name + ' · ' + G.L + ' long × ' + G.D + ' deep × ' + G.H + ' high';
+    return html`<div class="col">
+      <div class="row gap">
+        <button class="iconbtn" aria-label="Back to floor map" onClick=${() => set({ screen: 'floor', sel: null, stack: null, editing: false, selCells: [], selBox: null, focus: null })}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="grow"><div class="title">${G.name}</div><div class="sub">${kind}</div></div>
+        <button class=${'btn sm ' + (s.editing ? 'red' : 'ghost')} onClick=${() => set({ editing: !s.editing, selCells: [], selBox: null, sel: null, stack: null, msg: '', ghost: null })}>${s.editing ? 'Done' : 'Edit layout'}</button>
+      </div>
+      <div class="seg wide" role="group" aria-label="View">
+        <button class=${isTop ? 'on' : ''} onClick=${() => set({ view: 'top', sel: null, stack: null, selCells: [], selBox: null, msg: '' })}>Top view</button>
+        <button class=${!isTop ? 'on' : ''} onClick=${() => set({ view: 'front', sel: null, stack: null, selCells: [], selBox: null, msg: '' })}>Front view</button>
+      </div>
+      ${!isTop ? html`<div class="col tight"><div class="sub">${rack ? 'Which layer are you looking at?' : 'Which row are you looking at? (Row 1 is nearest you)'}</div>
+        <div class="row wrap gap6">${Array.from({ length: G.D }, (_, i) => html`<button class=${'pill' + (i === li ? ' on' : '')} onClick=${() => set({ layer: i, sel: null, selBox: null, selCells: [], msg: '' })}>${layerName(G, i)}</button>`)}</div></div>` : null}
+      <div class="gridcard">
+        <div class="gutter" style=${'grid-template-rows:20px repeat(' + rows + ',' + cellH + 'px)'}>
+          <span class="lab" style="align-self:center">${headLabel}</span>
+          ${rowLabels.map((r) => html`<span class="lab rl" style=${'grid-row:' + r.gr}>${r.t}</span>`)}
+        </div>
+        <div class="grow col g3">
+          <div class="colheads" style=${'grid-template-columns:repeat(' + cols + ',minmax(0,1fr))'}>${colLabels.map((t) => html`<span class="lab">${t}</span>`)}</div>
+          <div class="grid" style=${'grid-template-columns:repeat(' + cols + ',minmax(0,1fr));grid-template-rows:repeat(' + rows + ',' + cellH + 'px)'}>
+            ${tiers}${cells}${boxes}
+            ${s.ghost ? html`<span class="dropghost" style=${'grid-column:' + (s.ghost.x + 1) + ' / span ' + s.ghost.w + ';grid-row:' + (s.ghost.y + 1) + ' / span ' + s.ghost.h + ';border-color:' + (s.ghost.ok ? '#94CF97' : RED) + ';background:' + (s.ghost.ok ? 'rgba(148,207,151,.18)' : 'rgba(240,82,90,.18)')}></span>` : null}
+          </div>
+        </div>
+      </div>
+      <div class="row between wrap"><span class="sum">${isTop ? G.boxes.length + ' boxes · ' + emptyN + ' empty cells' : shapes.length + ' boxes in this row · ' + emptyN + ' empty cells'}</span>
+        <span class="row gap6 legend"><i style=${'background:' + T.bg}></i>Box<i class="e"></i>Empty<i class="p"></i>Picked</span></div>
+      ${!G.boxes.length && !s.editing ? html`<div class="note">This group is empty. Tap <b>Edit layout</b>, use <b>+</b> to set its real size, then tap cells and <b>Merge</b> to make boxes.</div>` : null}
+      ${s.editing ? html`<div class="panel col">
+        <div class="sub b">Grid size (cells) · 格子数量</div>
+        <div class="dims" style=${'grid-template-columns:repeat(' + dims.length + ',minmax(0,1fr))'}>${dims.map(([l, k]) => step(l, G[k], resize(k, -1), resize(k, 1)))}</div>
+        ${rack ? html`<div class="sub b">Tier height · 层高 (pick a tier, then add one box of height)</div>
+          <div class="row wrap gap6">${G.tiers.map((h, t) => html`<button class=${'pill' + (t === ts ? ' on' : '')} onClick=${() => set({ tierSel: t, msg: '' })}>Tier ${t + 1}</button>`).reverse()}</div>
+          ${step('Tier ' + (ts + 1) + ' height', G.tiers[ts], tierDec, tierInc)}
+          <div class="row gap"><button class="btn ghost grow sm" onClick=${tierAdd}>+ Add tier on top</button><button class="btn ghost grow sm" onClick=${tierDel}>− Remove top tier</button></div>` : null}
+        <div class="row gap"><button class="btn red grow" disabled=${!s.selCells.length} onClick=${merge}>Merge into box</button><button class="btn light grow" disabled=${s.selBox == null} onClick=${split}>Split box</button></div>
+        <div class="hint">${hint}</div>
+      </div>` : (s.msg ? html`<div class="hint warn">${s.msg}</div>` : null)}
+    </div>`;
+  }
+
+  // ---------- search ----------
+  renderSearch(pName, pUnit) {
+    const s = this.state, D = s.doc, P = D.prods, set = (o) => this.setState(o);
+    const q = s.query.trim().toLowerCase();
+    const CAT = catOf(D), pool = Object.assign({}, q ? CAT : {}, P);
+    const enOf = (c) => (CAT[c] && CAT[c][2] ? CAT[c][2].toLowerCase() : '');
+    const codes = Object.keys(pool).sort().filter((c) => !q || c.indexOf(q) === 0 || pName(c).toLowerCase().indexOf(q) >= 0 || enOf(c).indexOf(q) >= 0).slice(0, 40);
+    const op = (g, bi, c, fn, undo) => () => this.commit((nd) => { const b = nd.groups[g].boxes[bi]; return fn(b, b.items.find((t) => t.c === c)); }, null, undo);
+    const results = codes.map((c) => {
+      const rows = []; let tot = 0;
+      D.order.forEach((k) => D.groups[k].boxes.forEach((b, bi) => {
+        const t = b.items.find((x) => x.c === c); if (!t) return; tot += t.q;
+        rows.push({ k, b, bi, t });
+      }));
+      return { c, rows, tot };
+    });
+    return html`<div class="col">
+      <h1>Find product</h1>
+      <label class="f">Product code or name · 编号或货名
+        <input class="big" type="search" lang="zh" placeholder="40005 或 年柑" defaultValue=${s.query} onInput=${(e) => set({ query: e.target.value.slice(0, 24) })}/></label>
+      <div class="sub">${!Object.keys(P).length ? 'No products yet. Add goods inside a box first (Map › group › Front view › tap a box).' : (q ? (results.length ? 'Tap a box to open it on the map. Use − / + when you take out or put in goods.' : 'No product matches “' + s.query + '”.') : 'All products (' + Object.keys(P).length + ')')}</div>
+      ${results.map((r) => html`<div class="card col tight">
+        <div class="row gap"><span class="code light">${r.c}</span><b class="grow">${pName(r.c)}</b><span class="sub nowrap">Total ${r.tot} ${pUnit(r.c)} · ${r.rows.length} box${r.rows.length === 1 ? '' : 'es'}</span></div>
+        ${r.rows.map(({ k, b, bi, t }) => { const G = D.groups[k], T = TYPE[G.type]; return html`<div class="row gap6 line">
+          <button class="grow row gap6 linkbtn" onClick=${() => set({ screen: 'group', group: k, view: 'front', layer: b.z, editing: false, selCells: [], selBox: null, focus: r.c, nameEdit: null, addOpen: false, stack: null, msg: '', sel: { g: k, bi } })}>
+            <span class="code" style=${'background:' + T.bg + ';color:' + T.ink}>${b.label}</span><span class="sub">${G.name} › ${depthName(G, b)} › ${whereOf(G, b)}</span></button>
+          <button class="qb" aria-label="Take one out" onClick=${op(k, bi, r.c, (bb, tt) => { if (!tt || tt.q === 0) return false; tt.q -= 1; })}>−</button>
+          <b class="qn">${t.q}</b>
+          <button class="qb" aria-label="Put one in" onClick=${op(k, bi, r.c, (bb, tt) => { if (tt) tt.q += 1; })}>+</button>
+          <button class="qb del" aria-label=${'Remove ' + r.c + ' from box ' + b.label} onClick=${op(k, bi, r.c, (bb) => { bb.items = bb.items.filter((x) => x.c !== r.c); }, 'Removed ' + short2(pName(r.c)) + ' from ' + b.label)}>${trash}</button>
+        </div>`; })}
+        ${!r.rows.length ? html`<div class="sub">Not in any box right now.</div>` : null}
+      </div>`)}
+    </div>`;
+  }
+
+  // ---------- bottom sheets ----------
+  renderSheet(G, pName, pUnit, short) {
+    const s = this.state, D = s.doc, P = D.prods, set = (o) => this.setState(o);
+    const close = () => set({ sel: null, stack: null, nameEdit: null, addOpen: false, msg: '', sheet: null, importDoc: null });
+    let body = null;
+    if (s.sheet === 'backup') {
+      const cnt = D.order.reduce((a, k) => a + D.groups[k].boxes.length, 0);
+      body = html`<div class="col">
+        <div class="title">Saving, backup & material list</div>
+        <div class="sub">${{ saved: 'Every change is saved on this phone and to your Claude account, so it also opens on your PC.', saving: 'Saving to your Claude account…', starting: 'Connecting to your Claude account…',
+          local: 'Every change is saved on this phone, and the app works with no internet. Download a backup file now and then, in case the phone or browser data is cleared.', offline: 'No connection right now. Changes are kept on this phone and sync when you are back online.',
+          error: 'Could not save to your account. Changes are kept on this phone; make a backup to be safe.', full: 'Account storage is full. Make a backup.' }[s.sync]}</div>
+        <div class="sub">${D.order.length} groups · ${cnt} boxes · ${Object.keys(P).length} products</div>
+        <button class="btn light" onClick=${() => this.exportBackup()}>Download backup file</button>
+        <button class="btn ghost" onClick=${() => this.copyBackup()}>Copy backup</button>
+        <label class="btn ghost filebtn">Restore from backup file…<input type="file" accept=".json,application/json" onChange=${(e) => this.pickImport(e)}/></label>
+        ${s.importDoc ? html`<div class="warnbox col tight"><b>Replace everything with this backup?</b><span>${s.importDoc.order.length} groups · ${s.importDoc.order.reduce((a, k) => a + s.importDoc.groups[k].boxes.length, 0)} boxes · ${Object.keys(s.importDoc.prods).length} products. Your current data can be brought back with Undo right after.</span>
+          <div class="row gap"><button class="btn ghost grow" onClick=${() => set({ importDoc: null })}>Cancel</button><button class="btn red grow" onClick=${() => { const o = s.importDoc; this.commit((nd) => { Object.keys(nd).forEach((k) => delete nd[k]); Object.assign(nd, clone(o)); }, { importDoc: null, sheet: null, screen: 'floor', group: null }, 'Backup restored'); }}>Replace</button></div></div>` : null}
+        ${s.ioMsg ? html`<div class="hint">${s.ioMsg}</div>` : null}
+        <div class="title" style="margin-top:8px">Material list · 物料清单</div>
+        <div class="sub">${Object.keys(catOf(D)).length} codes known (${Object.keys(CATALOG).length} built in, ${Object.keys(D.catalog || {}).length} imported). Import a list file from Claude to add new codes; goods already in boxes take the new names.</div>
+        <label class="btn light filebtn">Import material list (CSV)…<input type="file" accept=".csv,.tsv,.txt,.json,text/csv,text/plain,application/json" onChange=${(e) => this.importList(e)}/></label>
+        <button class="btn ghost" onClick=${() => this.exportList()}>Download material list</button>
+        ${s.listMsg ? html`<div class="hint">${s.listMsg}</div>` : null}
+      </div>`;
+    } else if (s.sheet === 'newgroup') {
+      body = html`<form class="col" onSubmit=${(e) => {
+        e.preventDefault(); const f = e.currentTarget, name = f.elements.gname.value.trim(), code = (f.elements.gcode.value.trim() || name.slice(-1) || 'G').toUpperCase().slice(0, 3);
+        if (!name) return;
+        let id = 'g' + Date.now().toString(36);
+        this.commit((nd) => { nd.groups[id] = newGroup(id, name.slice(0, 24), code, s.newType, s.floor, { x: .35, y: .35, w: s.newType === 'stack' ? .3 : .18, h: .3 }); nd.order.push(id); }, { sheet: null, mapSel: id });
+      }}>
+        <div class="title">Add group on ${s.floor}F</div>
+        <div class="row wrap gap6">${Object.keys(TYPE).map((t) => html`<button type="button" class=${'pill' + (s.newType === t ? ' on' : '')} onClick=${() => set({ newType: t })}>${TYPE[t].name}</button>`)}</div>
+        <div class="row gap"><label class="f grow">Name · 名称<input name="gname" type="text" lang="zh" required placeholder=${s.newType === 'rack' ? 'Rack D' : 'Stack D'}/></label>
+          <label class="f" style="width:90px">Box code<input name="gcode" type="text" maxLength="3" placeholder="D"/></label></div>
+        <div class="sub">Box code starts each box name, like D1, D2. Size it later with Edit layout.</div>
+        <button class="btn red" type="submit">Add group</button>
+      </form>`;
+    } else if (s.sel && D.groups[s.sel.g] && D.groups[s.sel.g].boxes[s.sel.bi]) {
+      const sg = s.sel.g, G2 = D.groups[sg], BI = s.sel.bi, b = G2.boxes[BI], T = TYPE[G2.type];
+      const op = (c, fn, undo) => () => this.commit((nd) => { const bb = nd.groups[sg].boxes[BI]; return fn(bb, bb.items.find((t) => t.c === c)); }, null, undo);
+      const depth = (dlt) => () => { const n = b.d + dlt; if (n < 1) return;
+        if (!fits3(G2, b.x, b.w, b.y, b.h, b.z, n, BI)) { set({ msg: 'No room behind this box to make it deeper.' }); return; }
+        this.commit((nd) => { nd.groups[sg].boxes[BI].d = n; }, { msg: '' }); };
+      const CAT2 = catOf(D), ac = s.addCode.trim();
+      const known = ac.length === 5 ? (CAT2[ac] ? [CAT2[ac][0], CAT2[ac][1]] : (P[ac] || null)) : null;
+      const addGo = () => {
+        if (ac.length !== 5) return;
+        const q = Math.max(1, parseInt(s.addQty, 10) || 1), nm = s.addName.trim();
+        if (!known && !nm) { set({ addMsg: 'Code ' + ac + ' is not in the material list. Type its name once.' }); return; }
+        const name = known ? known[0] : nm, unit = known ? known[1] : 'pcs';
+        this.focusCode = true;
+        this.commit((nd) => {
+          nd.prods[ac] = [name, unit];
+          const bb = nd.groups[sg].boxes[BI], ex = bb.items.find((t) => t.c === ac); if (ex) ex.q += q; else bb.items.push({ c: ac, q });
+        }, { addCode: '', addName: '', addQty: '', addKey: (s.addKey || 0) + 1, addMsg: 'Added ' + short2(name) + ' ×' + q + '. Type the next code.' });
+      };
+      const onKey = (e) => { if (e.key === 'Enter') { e.preventDefault(); addGo(); } };
+      body = html`<div class="col">
+        <div class="row gap">
+          <label class="sub" for="blabel">Box</label>
+          <input id="blabel" class="boxname mono" key=${'bl' + sg + BI} type="text" defaultValue=${b.label} aria-label="Box name" style=${'background:' + T.bg + ';color:' + T.ink}
+            onChange=${(e) => { const v = e.target.value.trim(); if (v) this.commit((nd) => { nd.groups[sg].boxes[BI].label = v.slice(0, 8); }); }}/>
+          <div class="grow sub">${G2.name} › ${depthName(G2, b)} › ${whereOf(G2, b)}</div>
+        </div>
+        ${this.stepRow('Depth · 深 (' + depthName(G2, b) + ')', b.d, depth(-1), depth(1))}
+        ${s.msg ? html`<div class="hint warn">${s.msg}</div>` : null}
+        <div class="row between"><b>Goods in this box · 箱内货品</b><span class="sub">${b.items.length} product${b.items.length === 1 ? '' : 's'}</span></div>
+        ${!b.items.length ? html`<div class="dashed">Empty box. Add the first product below.</div>` : null}
+        ${b.items.map((t) => html`<div class="item col tight" style=${s.focus === t.c ? 'border-color:' + RED + ';border-width:2px' : ''}>
+          <div class="row gap6">
+            <span class="code light">${t.c}</span>
+            ${s.nameEdit === t.c ? html`<input class="grow nm" type="text" lang="zh" defaultValue=${pName(t.c)} aria-label="Product name"
+                onChange=${(e) => { const v = e.target.value.trim(); if (v) this.commit((nd) => { nd.prods[t.c] = [v.slice(0, 60), pUnit(t.c)]; }); }}/>
+              <button class="btn light sm" onClick=${() => set({ nameEdit: null })}>OK</button>`
+            : html`<button class="grow linkbtn nmb" aria-label=${'Edit name of ' + t.c} onClick=${() => set({ nameEdit: t.c })}><span>${pName(t.c)}</span>${pencil}</button>`}
+            <button class="qb del" aria-label=${'Remove ' + t.c + ' from box'} onClick=${op(t.c, (bb) => { bb.items = bb.items.filter((x) => x.c !== t.c); }, 'Removed ' + short2(pName(t.c)) + ' from ' + b.label)}>${trash}</button>
+          </div>
+          <div class="row between"><span class="sub">Quantity · 数量</span>
+            <div class="row gap6"><button class="qb lg" aria-label="Take one out" onClick=${op(t.c, (bb, tt) => { if (!tt || tt.q === 0) return false; tt.q -= 1; })}>−</button>
+              <b class="qn lg">${t.q} ${pUnit(t.c)}</b>
+              <button class="qb lg" aria-label="Put one in" onClick=${op(t.c, (bb, tt) => { if (tt) tt.q += 1; })}>+</button></div></div>
+        </div>`)}
+        ${s.addOpen ? html`<div class="item col" key=${'add' + (s.addKey || 0)}>
+          <div class="row gap">
+            <label class="f grow">Code · 编号<input class="mono big2" type="text" inputMode="numeric" maxLength="5" placeholder="5 digits" enterKeyHint="next"
+              ref=${(el) => { if (el && this.focusCode) { this.focusCode = false; setTimeout(() => el.focus(), 30); } }}
+              onInput=${(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 5); set({ addCode: v, addMsg: '' }); if (v.length === 5) { const nx = e.target.closest('.item').querySelector('[data-q]'); if (nx) nx.focus(); } }} onKeyDown=${onKey}/></label>
+            <label class="f" style="width:96px">Qty · 数量<input data-q="1" class="big2" type="text" inputMode="numeric" placeholder="1" enterKeyHint="done" onInput=${(e) => set({ addQty: e.target.value.replace(/\D/g, '').slice(0, 5) })} onKeyDown=${onKey}/></label>
+          </div>
+          ${ac.length === 5 ? (known ? html`<div class="found"><b>${known[0]}</b><span class="sub">${known[1]}</span></div>`
+            : html`<label class="f">Not in the material list. Name · 货名<input type="text" lang="zh" placeholder="例如 年柑 Mandarin oranges" onInput=${(e) => set({ addName: e.target.value })} onKeyDown=${onKey}/></label>`)
+            : html`<div class="hint">${s.addMsg || 'Type the 5-digit code. The name comes from the material list.'}</div>`}
+          ${ac.length === 5 && s.addMsg ? html`<div class="hint warn">${s.addMsg}</div>` : null}
+          <div class="row gap"><button class="btn ghost grow" onClick=${() => set({ addOpen: false, addMsg: '' })}>Close</button><button class="btn red grow2" disabled=${ac.length !== 5} onClick=${addGo}>Add to box</button></div>
+        </div>` : html`<button class="btn dashedbtn" onClick=${() => { this.focusCode = true; set({ addOpen: true, addCode: '', addName: '', addQty: '', addMsg: '' }); }}>+ Add product to box · 加货品</button>`}
+        <button class="btn ghost" onClick=${() => set({ moving: { g: sg, bi: BI, label: b.label, w: b.w, h: b.h }, sel: null, editing: false, view: 'front', msg: '' })}>Move box to another place · 搬位置</button>
+      </div>`;
+    } else if (s.stack && D.groups[s.stack.g]) {
+      const sg = s.stack.g, G2 = D.groups[sg], T = TYPE[G2.type], m = stackOf(G2), ids = [];
+      s.stack.keys.forEach((k) => (m[k] || []).forEach((bi) => { if (ids.indexOf(bi) < 0) ids.push(bi); }));
+      ids.sort((a, b) => G2.boxes[a].y - G2.boxes[b].y);
+      const xs = s.stack.keys.map((k) => +k.split(',')[0]), zs = s.stack.keys.map((k) => +k.split(',')[1]);
+      body = html`<div class="col">
+        <div class="title">Stack · ${ids.length} box${ids.length === 1 ? '' : 'es'}</div>
+        <div class="sub">${G2.name} › ${Math.min(...zs) === Math.max(...zs) ? layerName(G2, zs[0]).split(' (')[0] : (isRack(G2) ? 'Layers ' : 'Rows ') + rng(Math.min(...zs) + 1, Math.max(...zs) + 1)} › Pos ${rng(Math.min(...xs) + 1, Math.max(...xs) + 1)} · top box first</div>
+        ${ids.map((bi) => { const b = G2.boxes[bi]; return html`<button class="item row gap linkbtn" onClick=${() => set({ stack: null, view: 'front', layer: b.z, sel: { g: sg, bi }, msg: '' })}>
+          <span class="code" style=${'background:' + T.bg + ';color:' + T.ink}>${b.label}</span>
+          <span class="grow col tight"><b>${b.items.length ? b.items.map((t) => short(t.c) + ' ×' + t.q).join(', ') : '空 empty box'}</b><span class="sub">${depthName(G2, b)} › ${whereOf(G2, b)}</span></span>${chev}</button>`; })}
+      </div>`;
+    }
+    if (!body) return null;
+    return html`<div class="sheetwrap"><button class="scrim" aria-label="Close" onClick=${close}></button>
+      <div class="sheet" role="dialog" aria-modal="true"><span class="grab"></span>${body}<button class="btn light" onClick=${close}>Done</button></div></div>`;
+  }
+  stepRow(label, v, dec, inc) {
+    return html`<div class="steprow"><span class="sub">${label}</span><div class="row gap6"><button class="qb" aria-label=${'Less ' + label} onClick=${dec}>−</button><b class="qn">${v}</b><button class="qb" aria-label=${'More ' + label} onClick=${inc}>+</button></div></div>`;
+  }
+}
+const short2 = (n) => n.split(' ')[0];
+const trash = html`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
+const pencil = html`<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A8A49B" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>`;
+const chev = html`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8A49B" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>`;
+
+const root = document.getElementById('root');
+root.textContent = '';
+render(html`<${App}/>`, root);
+}
+</script>
+<script>if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost")){navigator.serviceWorker.register("sw.js").catch(function(){});}</script>
+</body>
+</html>
