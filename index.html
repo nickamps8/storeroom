@@ -749,9 +749,14 @@ class App extends Component {
     } else if (s.sel && D.groups[s.sel.g] && D.groups[s.sel.g].boxes[s.sel.bi]) {
       const sg = s.sel.g, G2 = D.groups[sg], BI = s.sel.bi, b = G2.boxes[BI], T = TYPE[G2.type];
       const op = (c, fn, undo) => () => this.commit((nd) => { const bb = nd.groups[sg].boxes[BI]; return fn(bb, bb.items.find((t) => t.c === c)); }, null, undo);
-      const depth = (dlt) => () => { const n = b.d + dlt; if (n < 1) return;
-        if (!fits3(G2, b.x, b.w, b.y, b.h, b.z, n, BI)) { set({ msg: 'No room behind this box to make it deeper.' }); return; }
-        this.commit((nd) => { nd.groups[sg].boxes[BI].d = n; }, { msg: '' }); };
+      // Grow or shrink the box toward the front (Row 1) or toward the back.
+      const depth = (side, dlt) => () => {
+        const z = side === 'front' ? b.z - dlt : b.z, n = b.d + dlt;
+        if (n < 1) return;
+        if (z < 0 || z + n > G2.D) { set({ msg: side === 'front' ? 'This box already reaches the front row.' : 'This box already reaches the back row.' }); return; }
+        if (!fits3(G2, b.x, b.w, b.y, b.h, z, n, BI)) { set({ msg: 'Another box is in the way ' + (side === 'front' ? 'in front of' : 'behind') + ' this box.' }); return; }
+        this.commit((nd) => { const bb = nd.groups[sg].boxes[BI]; bb.z = z; bb.d = n; }, { msg: '', layer: z });
+      };
       const CAT2 = catOf(D), ac = s.addCode.trim();
       const known = ac.length === 5 ? (CAT2[ac] ? [CAT2[ac][0], CAT2[ac][1]] : (P[ac] || null)) : null;
       const addGo = () => {
@@ -773,7 +778,13 @@ class App extends Component {
             onChange=${(e) => { const v = e.target.value.trim(); if (v) this.commit((nd) => { nd.groups[sg].boxes[BI].label = v.slice(0, 8); }); }}/>
           <div class="grow sub">${G2.name} › ${depthName(G2, b)} › ${whereOf(G2, b)}</div>
         </div>
-        ${this.stepRow('Depth · 深 (' + depthName(G2, b) + ')', b.d, depth(-1), depth(1))}
+        <div class="steprow col tight" style="align-items:stretch">
+          <div class="row between"><span class="sub">Depth · 深</span><b>${G2.D > 1 ? (b.d > 1 ? (isRack(G2) ? 'Layers ' : 'Rows ') + rng(b.z + 1, b.z + b.d) : layerName(G2, b.z).split(' (')[0]) : 'Row 1'} · ${b.d} deep</b></div>
+          <div class="row gap6">
+            <span class="sub" style="width:64px">Front</span><button class="qb" aria-label="Extend toward the front" onClick=${depth('front', 1)}>+</button><button class="qb" aria-label="Shrink from the front" onClick=${depth('front', -1)}>−</button>
+            <span class="sub grow" style="text-align:right;padding-right:4px">Back</span><button class="qb" aria-label="Shrink from the back" onClick=${depth('back', -1)}>−</button><button class="qb" aria-label="Extend toward the back" onClick=${depth('back', 1)}>+</button>
+          </div>
+        </div>
         ${s.msg ? html`<div class="hint warn">${s.msg}</div>` : null}
         <div class="row between"><b>Goods in this box · 箱内货品</b><span class="sub">${b.items.length} product${b.items.length === 1 ? '' : 's'}</span></div>
         ${!b.items.length ? html`<div class="dashed">Empty box. Add the first product below.</div>` : null}

@@ -1,5 +1,5 @@
 // Store Room Locator – offline cache. Change VERSION when the app files change.
-const VERSION = 'storeroom-v2';
+const VERSION = 'storeroom-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
