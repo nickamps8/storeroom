@@ -100,6 +100,8 @@ input.big{height:56px;font-size:22px;font-weight:600;border:2px solid #8A867D;bo
 .toast span{flex:1}.toast button{border:0;background:#121212;color:var(--ink);border-radius:8px;height:36px;padding:0 14px;font-weight:700}
 .found{display:flex;align-items:baseline;justify-content:space-between;gap:8px;background:#16281A;border:1px solid #4E9A57;border-radius:10px;padding:10px 12px;font-size:16px}
 input.big2{height:52px;font-size:22px}
+.hbtn{background:#2A2927;border:1px solid #4A4844;border-radius:6px;color:#EDEBE6;padding:0;cursor:pointer;min-height:20px}.hbtn.on{background:#F0525A;color:#121212;border-color:#F0525A}
+.lenbar{background:#2A1A1C;border:1px solid #F0525A;border-radius:10px;padding:10px}
 .boot{padding:40px 20px;color:var(--mute)}
 </style>
 </head>
@@ -609,6 +611,17 @@ class App extends Component {
       this.commit((nd) => { const NG = nd.groups[gid]; if (key === 'H') NG.boxes.forEach((b) => { b.y += dlt; }); NG[key] = v; },
         { selCells: [], selBox: null, layer: Math.min(s.layer, (key === 'D' ? v : G.D) - 1), msg: '' });
     };
+    // Insert or delete one length position (a column in front view, a Pos row in top view) and shift the boxes after it.
+    const lenSel = s.editing && s.lenSel != null && s.lenSel < G.L ? s.lenSel : null;
+    const pickLen = (i) => () => { if (s.editing) set({ lenSel: lenSel === i ? null : i, selCells: [], selBox: null, msg: '' }); };
+    const insertLen = (at) => () => this.commit((nd) => { const NG = nd.groups[gid]; NG.L += 1; NG.boxes.forEach((b) => { if (b.x >= at) b.x += 1; }); },
+      { lenSel: at, msg: 'Added an empty column at ' + (rack ? 'Bay ' : 'position ') + (at + 1) + '. Boxes after it moved one place right.' });
+    const deleteLen = (at) => () => {
+      const hit = G.boxes.filter((b) => b.x <= at && at < b.x + b.w);
+      if (hit.length) { set({ msg: (rack ? 'Bay ' : 'Column ') + (at + 1) + ' still has ' + hit.length + ' box' + (hit.length > 1 ? 'es' : '') + ' (' + hit.slice(0, 4).map((b) => b.label).join(', ') + (hit.length > 4 ? '…' : '') + ', all rows and levels). Move or remove them first.' }); return; }
+      if (G.L <= 1) return;
+      this.commit((nd) => { const NG = nd.groups[gid]; NG.L -= 1; NG.boxes.forEach((b) => { if (b.x > at) b.x -= 1; }); }, { lenSel: null, msg: 'Deleted ' + (rack ? 'Bay ' : 'column ') + (at + 1) + '. Boxes after it moved one place left.' });
+    };
     const dims = [['Length 长', 'L'], [rack ? 'Depth 深' : 'Rows 排', 'D']]; if (!rack) dims.push(['Height 高', 'H']);
     const shiftRows = (NG, from, dlt) => NG.boxes.forEach((b) => { if (b.y >= from) b.y += dlt; });
     const rowUsed = (NG, r) => NG.boxes.some((b) => b.y <= r && r < b.y + b.h);
@@ -642,7 +655,7 @@ class App extends Component {
         <button class="iconbtn" aria-label="Back to floor map" onClick=${() => set({ screen: 'floor', sel: null, stack: null, editing: false, selCells: [], selBox: null, focus: null })}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div class="grow"><div class="title">${G.name}</div><div class="sub">${kind}</div></div>
-        <button class=${'btn sm ' + (s.editing ? 'red' : 'ghost')} onClick=${() => set({ editing: !s.editing, selCells: [], selBox: null, sel: null, stack: null, msg: '', ghost: null })}>${s.editing ? 'Done' : 'Edit layout'}</button>
+        <button class=${'btn sm ' + (s.editing ? 'red' : 'ghost')} onClick=${() => set({ editing: !s.editing, selCells: [], selBox: null, sel: null, stack: null, msg: '', ghost: null, lenSel: null })}>${s.editing ? 'Done' : 'Edit layout'}</button>
       </div>
       <div class="seg wide" role="group" aria-label="View">
         <button class=${isTop ? 'on' : ''} onClick=${() => set({ view: 'top', sel: null, stack: null, selCells: [], selBox: null, msg: '' })}>Top view</button>
@@ -653,20 +666,25 @@ class App extends Component {
       <div class="gridcard">
         <div class="gutter" style=${'grid-template-rows:20px repeat(' + rows + ',' + cellH + 'px)'}>
           <span class="lab" style="align-self:center">${headLabel}</span>
-          ${rowLabels.map((r) => html`<span class="lab rl" style=${'grid-row:' + r.gr}>${r.t}</span>`)}
+          ${rowLabels.map((r, i) => isTop && s.editing ? html`<button class=${'lab rl hbtn' + (lenSel === i ? ' on' : '')} style=${'grid-row:' + r.gr} aria-label=${'Select position ' + r.t} onClick=${pickLen(i)}>${r.t}</button>` : html`<span class="lab rl" style=${'grid-row:' + r.gr}>${r.t}</span>`)}
         </div>
         <div class="grow col g3">
-          <div class="colheads" style=${'grid-template-columns:repeat(' + cols + ',minmax(0,1fr))'}>${colLabels.map((t) => html`<span class="lab">${t}</span>`)}</div>
+          <div class="colheads" style=${'grid-template-columns:repeat(' + cols + ',minmax(0,1fr))'}>${colLabels.map((t, i) => !isTop && s.editing ? html`<button class=${'lab hbtn' + (lenSel === i ? ' on' : '')} aria-label=${'Select column ' + t} onClick=${pickLen(i)}>${t}</button>` : html`<span class="lab">${t}</span>`)}</div>
           <div class="grid" style=${'grid-template-columns:repeat(' + cols + ',minmax(0,1fr));grid-template-rows:repeat(' + rows + ',' + cellH + 'px)'}>
             ${tiers}${cells}${boxes}
             ${s.ghost ? html`<span class="dropghost" style=${'grid-column:' + (s.ghost.x + 1) + ' / span ' + s.ghost.w + ';grid-row:' + (s.ghost.y + 1) + ' / span ' + s.ghost.h + ';border-color:' + (s.ghost.ok ? '#94CF97' : RED) + ';background:' + (s.ghost.ok ? 'rgba(148,207,151,.18)' : 'rgba(240,82,90,.18)')}></span>` : null}
           </div>
         </div>
       </div>
+        ${lenSel != null ? html`<div class="lenbar col tight">
+          <div class="row between"><b>${isTop ? 'Position ' : (rack ? 'Bay ' : 'Column ')}${lenSel + 1} selected</b><button class="btn ghost sm" onClick=${() => set({ lenSel: null })}>Cancel</button></div>
+          <div class="row gap6"><button class="btn light grow sm" onClick=${insertLen(lenSel)}>+ Insert before</button><button class="btn light grow sm" onClick=${insertLen(lenSel + 1)}>+ Insert after</button><button class="btn danger grow sm" onClick=${deleteLen(lenSel)}>Delete</button></div>
+        </div>` : null}
       <div class="row between wrap"><span class="sum">${isTop ? G.boxes.length + ' boxes · ' + emptyN + ' empty cells' : shapes.length + ' boxes in this row · ' + emptyN + ' empty cells'}</span>
         <span class="row gap6 legend"><i style=${'background:' + T.bg}></i>Box<i class="e"></i>Empty<i class="p"></i>Picked</span></div>
       ${!G.boxes.length && !s.editing ? html`<div class="note">This group is empty. Tap <b>Edit layout</b>, use <b>+</b> to set its real size, then tap cells and <b>Merge</b> to make boxes.</div>` : null}
       ${s.editing ? html`<div class="panel col">
+        ${lenSel == null ? html`<div class="hint">Tip: tap a ${isTop ? 'Pos number on the left' : (rack ? 'Bay number' : 'column number')} above the grid to insert or delete a column there. Boxes after it shift by themselves.</div>` : null}
         <div class="sub b">Grid size (cells) · 格子数量</div>
         <div class="dims" style=${'grid-template-columns:repeat(' + dims.length + ',minmax(0,1fr))'}>${dims.map(([l, k]) => step(l, G[k], resize(k, -1), resize(k, 1)))}</div>
         ${rack ? html`<div class="sub b">Tier height · 层高 (pick a tier, then add one box of height)</div>
